@@ -14,7 +14,7 @@ For a feature, explain the study task it improves and the smallest useful intera
 
 ## Set up locally
 
-Use Windows 10/11 x64, Git, and Node.js 22.12 or newer with npm.
+Use Windows 10/11 x64, Git, and Node.js 22.13 or newer with npm. The desktop app uses the SQLite module bundled with Electron.
 
 ```sh
 git clone https://github.com/iSariiSA/quiznest.git

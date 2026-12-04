@@ -1,3 +1,4 @@
+const {simulateLibraryWrite}=require('./fixtures/storage.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
 const path=require('node:path');
@@ -20,7 +21,7 @@ test.afterEach(async()=>{
   await fs.rm(resolved,{recursive:true,force:true});
 });
 test('answer saves keep subsequent Next and Finish actions reliable on a slow disk',async()=>{
-  await app.evaluate(()=>{const files=process.getBuiltinModule('fs/promises'),rename=files.rename;files.rename=async(...args)=>{await new Promise(resolve=>setTimeout(resolve,400));return rename(...args);};});
+  await simulateLibraryWrite(app,{action:'answer',delay:400});
   await page.locator('[data-action="answer"][data-index="0"]').click();await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(page.locator('.question-prompt')).toContainText('Two plus two?');
   await page.locator('[data-action="answer"][data-index="0"]').click();await page.getByRole('button',{name:'Finish',exact:true}).click();
@@ -28,10 +29,26 @@ test('answer saves keep subsequent Next and Finish actions reliable on a slow di
   const {library}=await page.evaluate(()=>window.quiznet.get());expect(library.activeSession).toBeNull();expect(library.attempts).toHaveLength(1);expect(library.attempts[0].answers).toEqual([0,0]);
 });
 test('a failed save leaves the answer editable and navigation usable for retry',async()=>{
-  await app.evaluate(()=>{const files=process.getBuiltinModule('fs/promises'),rename=files.rename;let first=true;files.rename=async(...args)=>{if(first){first=false;throw new Error('Synthetic disk write failure');}return rename(...args);};});
+  await simulateLibraryWrite(app,{action:'answer',error:'Synthetic disk write failure'});
   await page.locator('[data-action="answer"][data-index="0"]').click();await expect(page.locator('#toast')).toHaveText('Synthetic disk write failure');
   await expect(page.locator('[data-action="answer"][data-index="0"]')).toBeEnabled();await expect(page.getByRole('button',{name:'Next',exact:true})).toBeEnabled();
   const {library}=await page.evaluate(()=>window.quiznet.get());expect(library.activeSession.answers).toEqual({});
   await page.locator('[data-action="answer"][data-index="0"]').click();await page.getByRole('button',{name:'Next',exact:true}).click();
   await expect(page.locator('.question-prompt')).toContainText('Two plus two?');
+});
+test('saving a choice preserves the quiz and navigation elements',async()=>{
+  const selectors=['#sidebar .brand','.topbar','.question-prompt','.quiz-answer-column','.quiz-navigation','.question-square','.answer-content','.quiz-timer'];
+  await page.evaluate(selectors=>{
+    window.quizElements=selectors.map(selector=>document.querySelector(selector));
+  },selectors);
+  const choice=page.locator('[data-action="answer"][data-index="0"]');
+  await choice.focus();
+  await page.keyboard.press('1');
+  await expect(choice).toHaveAttribute('aria-pressed','true');
+  await expect(choice).toBeFocused();
+  await expect(page.locator('.question-square').first()).toHaveClass(/answered/);
+  expect(await page.evaluate(selectors=>selectors.every((selector,index)=>document.querySelector(selector)===window.quizElements[index]),selectors)).toBe(true);
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await expect(page.locator('.question-prompt')).toContainText('Two plus two?');
+  expect(await page.evaluate(()=>document.querySelector('#sidebar .brand')===window.quizElements[0])).toBe(true);
 });

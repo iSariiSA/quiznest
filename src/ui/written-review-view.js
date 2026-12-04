@@ -4,9 +4,13 @@ function writtenReviewControls(q,answer,source,corrected){
  return `<div class="written-review-actions">${corrected?`<span class="self-corrected-label">${icon('check')} ${esc(tr('Marked correct by you'))}</span>`:''}${button(corrected?tr('Review correction'):tr('My answer is correct'),'reviewWrittenAnswer','text',`data-review-source="${esc(JSON.stringify(source))}"`)}</div>`;
 }
 async function applyWrittenReview(source,correct,remember){
+ const previous=data.activeSession;
  await change({type:'selfReview',source,correct,remember});
  if(source.source==='mistake'||source.source==='daily')await refreshNotebook();
- closeModal();render();const encoded=JSON.stringify(source),control=[...document.querySelectorAll('[data-review-source]')].find(control=>control.dataset.reviewSource===encoded);
+ closeModal();
+ if(source.source==='quiz')updateQuizSurface($('#content'),sessionQuiz(),data.activeSession,previous,true);
+ else render();
+ const encoded=JSON.stringify(source),control=[...document.querySelectorAll('[data-review-source]')].find(control=>control.dataset.reviewSource===encoded);
  if(control)control.focus({preventScroll:true});else{const heading=document.querySelector('#main h1,.question-prompt');heading?.setAttribute('tabindex','-1');heading?.focus({preventScroll:true});}
  toast(remember?tr('Answer accepted in the original quiz.'):correct?tr('Response marked correct.'):tr('Self-correction removed.'));
 }

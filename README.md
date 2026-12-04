@@ -29,7 +29,11 @@ Organize **Collections → Courses → Units → Quizzes**, create or import que
 | Keep courses organized | Collections, editable icons and colors, pinning, manual order, and long-term/for-now course focus. Library has Cards, Names only and Details views. |
 | Work with different material | Single-answer, multiple-answer, true/false, written and matching questions; embedded images, Markdown, HTML, LaTeX math and highlighted code. |
 | Review regularly | A daily limit and Again/Hard/Good/Easy scheduling, Saved questions with course/unit/quiz filters, and focused mistake practice. |
-| Learn from a result | History dashboards and filters, missed-question practice, explanations, timing, and complete or focused Markdown study reports. |
+| Learn from a result | Repeated mistakes, question timing, and Markdown reports with flags, stars, notes, and answer confidence. Retry all questions or combine focused groups. |
+| Keep several attempts | Save progress in different quizzes and switch between them from Saved attempts. |
+| Compose a comprehensive quiz | Select banks across courses, set exact counts, and sample by mistakes, flags, stars, time, ranges or imported groups. |
+| Change the session | Combine units in a mixed practice session, track confidence, or set a timed exam with automatic submission. |
+| Simulate a multi-section exam | Import named sections from JSON, set each section's time limit, and choose automatic or manual transitions before starting. |
 | Use exam aids | Small book buttons open question hints or reference sheets for an entire quiz or selected questions. |
 | Correct a grading mismatch | Compare a rejected written response with accepted answers, mark it correct, and optionally accept its wording in the original quiz. |
 | Make it comfortable | Dark, Light and Follow Windows; separate App, Quiz, Review and Editor appearance with real-screen previews. English, Arabic and Spanish work offline. |

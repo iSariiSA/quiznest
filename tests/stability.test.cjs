@@ -7,25 +7,35 @@ async function fixture(run){
   try{const store=new Store(directory);await store.load();await store.change(d=>core.mutate(d,{type:'createCourse',title:'Original'}));await run(store);}
   finally{const resolved=path.resolve(directory);assert.ok(resolved.startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(resolved).startsWith('quiznet-storage-stress-'));await fs.rm(resolved,{recursive:true,force:true});}
 }
-test('transient Windows replacement locks are retried without losing the queued change',()=>fixture(async store=>{
+test('transient Windows replacement locks are retried when publishing a SQLite library',()=>fixture(async store=>{
+  const pending=path.join(store.directory,'migration');
+  const migrated=new Store(pending);
   const rename=fs.rename;let attempts=0;
-  try{fs.rename=async(...args)=>{if(args[1]===store.file&&attempts++<2){const error=new Error('Synthetic file lock');error.code='EPERM';throw error;}return rename(...args);};await store.change(d=>core.mutate(d,{type:'createCourse',title:'After lock'}));assert.equal(attempts,3);}
+  try{fs.rename=async(...args)=>{if(args[1]===migrated.file&&attempts++<2){const error=new Error('Synthetic file lock');error.code='EPERM';throw error;}return rename(...args);};await migrated.load(()=>store.data);assert.equal(attempts,3);}
   finally{fs.rename=rename;}
-  assert.deepEqual((await new Store(store.directory).load()).courses.map(c=>c.title),['Original','After lock']);
+  assert.deepEqual((await new Store(pending).load()).courses.map(c=>c.title),['Original']);
 }));
-test('a partial backup copy preserves both committed files and the next transaction can retry',()=>fixture(async store=>{
-  const before=await fs.readFile(store.file,'utf8'),backup=await fs.readFile(store.file+'.bak','utf8'),copyFile=fs.copyFile;
-  try{fs.copyFile=async(_source,target)=>{await fs.writeFile(target,'partial backup');const error=new Error('Synthetic full disk');error.code='ENOSPC';throw error;};await assert.rejects(store.change(d=>core.mutate(d,{type:'createCourse',title:'Rejected'})),/full disk/);}
-  finally{fs.copyFile=copyFile;}
-  assert.equal(await fs.readFile(store.file,'utf8'),before);assert.equal(await fs.readFile(store.file+'.bak','utf8'),backup);assert.equal(store.data.courses.length,1);
-  await store.change(d=>core.mutate(d,{type:'createCourse',title:'Retry'}));assert.equal((await new Store(store.directory).load()).courses.length,2);
-}));
-test('permanent file locks fail within a bounded time and leave a valid library for retry',()=>fixture(async store=>{
-  const rename=fs.rename,before=await fs.readFile(store.file,'utf8');let attempts=0;
-  try{fs.rename=async(...args)=>{if(args[1]===store.file){attempts++;const error=new Error('Synthetic permanent lock');error.code='EBUSY';throw error;}return rename(...args);};await assert.rejects(store.change(d=>core.mutate(d,{type:'createCourse',title:'Rejected'})),/permanent lock/);assert.equal(attempts,6);}
+test('a failed recovery copy preserves the previous backup and committed library',()=>fixture(async store=>{
+  await store.saveRecoveryCopy();
+  const backup=await fs.readFile(store.closeBackup);
+  await store.change(d=>core.mutate(d,{type:'createCourse',title:'Committed'}));
+  const before=await fs.readFile(store.file),rename=fs.rename;
+  try{fs.rename=async(...args)=>{if(args[1]===store.closeBackup)throw Object.assign(new Error('Synthetic full disk'),{code:'ENOSPC'});return rename(...args);};await assert.rejects(store.saveRecoveryCopy(),/full disk/);}
   finally{fs.rename=rename;}
-  assert.equal(await fs.readFile(store.file,'utf8'),before);assert.equal(store.data.courses.length,1);assert.deepEqual(core.validateLibrary(JSON.parse(await fs.readFile(store.file+'.bak','utf8'))),store.data);
+  assert.deepEqual(await fs.readFile(store.file),before);assert.deepEqual(await fs.readFile(store.closeBackup),backup);
+  await store.saveRecoveryCopy();
+  assert.deepEqual(JSON.parse(await fs.readFile(store.closeBackup,'utf8')),store.data);
+}));
+test('an exclusive SQLite lock preserves the committed library and allows retry',()=>fixture(async store=>{
+  const {DatabaseSync}=require('node:sqlite');
+  const before=await fs.readFile(store.file);
+  const backupReader=new DatabaseSync(store.file);
+  backupReader.exec('BEGIN EXCLUSIVE');
+  try{await assert.rejects(store.change(d=>core.mutate(d,{type:'createCourse',title:'Rejected'})),/database is locked/);}
+  finally{backupReader.close();}
+  assert.deepEqual(await fs.readFile(store.file),before);assert.equal(store.data.courses.length,1);
   await store.change(d=>core.mutate(d,{type:'createCourse',title:'Retry'}));
+  assert.equal((await new Store(store.directory).load()).courses.length,2);
 }));
 test('100 queued valid and invalid operations preserve ordering and all acknowledged writes',()=>fixture(async store=>{
   const results=await Promise.allSettled(Array.from({length:100},(_,i)=>store.change(d=>core.mutate(d,i%2?{type:'createUnit',courseId:'missing',title:'Rejected'}:{type:'createCourse',title:`Accepted ${i}`}))));

@@ -1,3 +1,4 @@
+const {readStoredLibrary}=require('./fixtures/storage.cjs');
 const {command}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
@@ -125,7 +126,7 @@ test('full image backups larger than the quiz-import limit remain restorable',as
   await pick(backup);await openMenu('Settings');await page.getByRole('button',{name:'Restore',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Restore',exact:true}).click();
   await expect(page.locator('.course-row')).toHaveCount(3);
-  const restored=JSON.parse(await fs.readFile(path.join(directory,'data/library.json'),'utf8'));
+  const restored=readStoredLibrary(directory);
   expect(restored.attempts).toHaveLength(18);expect(restored.attempts[0].questions[0].image).toBe(embedded);
   const roundTrip=path.join(directory,'large-round-trip.json');await saveTo(roundTrip);await openMenu('Settings');
   await page.getByRole('button',{name:'Save backup',exact:true}).click();await expect(page.locator('#toast')).toContainText('Backup saved');

@@ -1,5 +1,73 @@
 # Changelog
 
+## Unreleased
+
+## Quiznet v1.41.0
+
+- Keep multiple unfinished attempts, including independent attempts of the same bank, and switch between them without discarding progress.
+- Process timed deadlines for saved attempts while another quiz is open.
+- Compose a quiz from banks across courses and units, with explicit per-bank counts and a distributable overall total.
+- Select from incorrect responses, flagged, starred and longest-timed questions, or sample across the entire bank.
+- Allocate questions by original-number ranges or exact imported-group quotas, with shared preview and runtime validation.
+- Keep combined question snapshots and source provenance through resume, History, retries and backups.
+- Pin the build-tool tar dependency to 8.1.2 to address current high-severity advisories.
+
+
+
+Local Windows update. Validation passed for 186 core tests, including 22 new multiple-attempt and composition cases. The complete 115-workflow Electron suite passed. Ten focused workflows passed after the final timer notification changes, including an additional parked-deadline scenario. Checks covered Arabic at enlarged compact size, source quotas, original-number ranges, group counts, retries, SQLite restore, stale writes and transaction failures.
+
+The prior installed version's isolated library resumed successfully. Two installer passes retained the same per-user registration, executable location and Desktop shortcut, with matching SHA256 hashes for all 12 study files. The installed app opened the verified library and restored the same window on repeat launch. The dependency audit passed its high-severity threshold with six moderate build-tool findings. The installer is unsigned.
+
+Installer SHA256: `d76572851ef0b4decaee8a7d980b9f953dab5ce80173a3dedece4f89bb1f8e2b`.
+
+## Quiznet v1.40.1
+
+- Read optional section timers from imported JSON and the duration suffix in older Arabic section titles. Preserve exact seconds on export and in the timed exam.
+- Generate explicit section timing instructions for agents and prefill editable minutes and seconds before starting.
+
+Local Windows update, 1 December 2026. All 164 core tests and 111 Electron workflows passed. Two installer runs retained the original registration, shortcut and study files.
+
+Installer SHA256: `e98bd44a4cfa55e914a2ddfe80fc57805f2ebada80def7e889177c57979cc439`.
+
+## Quiznet v1.40.0
+
+- Import and export named question sections. The AI brief recommends sections where useful and follows the requested question distribution.
+- Configure a time limit for each section and choose how the next section starts.
+- Focus the quiz screen on the current question, section timer and navigation. Review correct answers by section alongside the overall score.
+- Update the transitive Windows build dependency cross-spawn to address its critical advisory.
+
+Local Windows update, 1 December 2026. The public GitHub release remains v1.37.0.
+
+Validation covered 163 core tests and 111 Electron workflows. Four workflows failed during the first complete run and passed on targeted reruns after correcting navigation and the Settings test path. An additional workflow checked early section submission. The previous version's SQLite fixture resumed successfully. Two installer passes retained the existing registration, install directory, Desktop shortcut, and exact hashes of all 12 study files. Reopening the installed application preserved the stored records and the single-instance behavior. The high-severity dependency audit passed with six moderate build-tool findings. The installer is unsigned.
+
+Installer SHA256: `ca0f079afaaa2a63f7a85ec0839355b148f9db26503cc715b57082f22e004612`.
+
+## Quiznet v1.39.0
+
+- Add icon-only quiz modes with delayed help for mixed practice, answer confidence, and timed exams.
+- Build mixed sessions from selected course units with distinct questions, prioritizing recent mistakes and unseen questions.
+- Record optional confidence before feedback, and review or retry correct guesses and confident mistakes.
+- Run timed exams with automatic submission, unanswered-question review, and a separate History filter.
+- Include starred and flagged questions, time highlights, and personal notes in Markdown study reports and result review.
+- Enable per-question notes before a quiz. Saved notes travel with the attempt through resume, review, and backup.
+- Retry every question from a past result or combine incorrect, starred, flagged, and longest-timed groups. The start dialog shows the number of distinct questions.
+
+Local Windows update for the existing installation. The GitHub release remains v1.37.0. The installer is unsigned and the internal development stage remains unchanged.
+
+Validation passed for 157 core tests and 107 desktop workflows, including an isolated rerun of a relaunch test that initially timed out during the full suite. The dependency audit passed its high-severity threshold and reported moderate findings in build tooling. The history scan passed. Two installer runs retained the per-user registration, install path, desktop shortcut, and exact study-file hashes. The installed app opened the same SQLite records and restored the existing window on a second launch.
+
+Installer SHA256: `0a7bab957e4361c3460362645a01afac6516070f2ec9caed0b2f120389595afe`.
+
+## Quiznet v1.38.0
+
+- Keep the quiz prompt, answer choices, timer, and navigation mounted while answers save.
+- Move local study data to SQLite on first launch. Preserve the original JSON files and continue to support JSON backups and restores.
+- Add Repeated mistakes to History with filtered error rates and links to the exact questions in past results.
+
+Local Windows update for the existing installation. The GitHub release remains v1.37.0. The new build uses the existing early-development stage.
+
+Validation passed for 153 core tests and 104 Electron workflows. Installing and reinstalling kept the per-user registration, install path, and single desktop shortcut. The first launch preserved every study record during the SQLite migration and retained the original JSON files. The Windows installer is unsigned.
+
 ## Quiznet v1.37.0
 
 - Add explicit self-correction for checked written responses in quizzes, completed results, Daily review, Saved practice and mistake review. A compact dialog compares the original response and accepted answers; corrections are labeled and can be undone.

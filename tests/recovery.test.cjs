@@ -38,10 +38,10 @@ test('backup retention bounds count and bytes and never deletes unrelated files'
   assert.equal(await fs.readFile(path.join(recovery.historyDirectory,'keep-me.json'),'utf8'),'unrelated');
 }));
 test('read-only checks report corruption; damaged or forged history cannot replace the current library',()=>fixture(async(store,recovery)=>{
-  await store.change(d=>core.mutate(d,{type:'createCourse',title:'Keep me'}));const before=await fs.readFile(store.file,'utf8'),backup=await fs.readFile(store.file+'.bak','utf8');
-  const checked=await store.inspect(()=>recovery.check(store.file));assert.deepEqual(checked.map(c=>c.status),['valid','valid']);await recovery.list();assert.equal(await fs.readFile(store.file,'utf8'),before);assert.equal(await fs.readFile(store.file+'.bak','utf8'),backup);
-  const id=await recovery.snapshot(store.data);await fs.writeFile(path.join(recovery.historyDirectory,id),'broken');await assert.rejects(recovery.readSnapshot(id));await assert.rejects(recovery.readSnapshot('../library.json'));assert.equal(await fs.readFile(store.file,'utf8'),before);
-  await fs.writeFile(store.file+'.bak','broken');assert.equal((await recovery.check(store.file))[1].status,'damaged');assert.equal(await fs.readFile(store.file+'.bak','utf8'),'broken');
+  await store.change(d=>core.mutate(d,{type:'createCourse',title:'Keep me'}));await store.saveRecoveryCopy();const before=await fs.readFile(store.file),backup=await fs.readFile(store.closeBackup);
+  const checked=await store.check();assert.deepEqual(checked.map(c=>c.status),['valid','valid']);await recovery.list();assert.deepEqual(await fs.readFile(store.file),before);assert.deepEqual(await fs.readFile(store.closeBackup),backup);
+  const id=await recovery.snapshot(store.data);await fs.writeFile(path.join(recovery.historyDirectory,id),'broken');await assert.rejects(recovery.readSnapshot(id));await assert.rejects(recovery.readSnapshot('../library.json'));assert.deepEqual(await fs.readFile(store.file),before);
+  await fs.writeFile(store.closeBackup,'broken');assert.equal((await store.check())[1].status,'damaged');assert.equal(await fs.readFile(store.closeBackup,'utf8'),'broken');
 }));
 test('failed recovery-point writes prevent destructive changes and leave the library available for retry',()=>fixture(async(store,recovery)=>{
   await store.change(d=>core.mutate(d,{type:'createCourse',title:'Keep me'}));const before=await fs.readFile(store.file,'utf8'),rename=fs.rename;

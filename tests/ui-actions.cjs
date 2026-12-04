@@ -1,6 +1,10 @@
 // Navigate through the same creation and settings entry points used in the app.
 async function command(page,name){
-  if(name==='Settings'){await page.getByRole('button',{name:'Settings',exact:true}).click();return page.getByRole('button',{name:'Data & recovery settings',exact:true}).click();}
+  if(name==='Settings'){
+    if(await page.locator('body[data-page="quiz"]').count())await page.getByRole('button',{name:'Exit',exact:true}).click();
+    await page.getByRole('button',{name:'Settings',exact:true}).click();
+    return page.getByRole('button',{name:'Data & recovery settings',exact:true}).click();
+  }
   if(name==='New course…'){
     await page.getByRole('button',{name:'Add to library',exact:true}).click();
     return page.getByRole('menuitem',{name,exact:true}).click();
@@ -26,4 +30,11 @@ async function command(page,name){
   if(name==='Prepare a quiz…')await page.getByRole('button',{name:'Prepare with an agent',exact:true}).click();
   if(name==='Import…')await page.getByRole('button',{name:'Import file',exact:true}).click();
 }
-module.exports={command};
+async function isolateClipboard(app){
+  await app.evaluate(({clipboard})=>{
+    let text='';
+    clipboard.writeText=value=>{text=value;};
+    clipboard.readText=()=>text;
+  });
+}
+module.exports={command,isolateClipboard};

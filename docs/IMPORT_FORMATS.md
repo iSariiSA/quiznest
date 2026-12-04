@@ -32,6 +32,30 @@ Set `"type": "multiple-answer"` and use `"correctAnswers": [0, 2]` for a questio
 
 Set `"type": "true-false"` with two `options` and one `correctAnswer` for true/false questions. The two labels are editable content, so you can use other languages. All types support formatted prompts/explanations, images and code. Mix types in any quiz; [showcase.json](../examples/showcase.json) demonstrates all five types alongside pictures, code, Markdown, math and HTML.
 
+### Optional named sections
+
+To group questions by topic or exam part, put a `sections` array in the quiz object in place of its `questions` array. Each section has a title of 1–200 characters and at least one question of any supported type. You can import the [sectioned exam example](../examples/sectioned-exam.json) to try it.
+
+```json
+{
+  "title": "Arithmetic",
+  "sections": [
+    {
+      "title": "Addition",
+      "questions": [{"prompt": "What is 2 + 3?", "options": ["5", "6"], "correctAnswer": 0}]
+    },
+    {
+      "title": "Multiplication",
+      "questions": [{"type": "written-answer", "prompt": "What is 2 × 3?", "acceptedAnswers": ["6"]}]
+    }
+  ]
+}
+```
+
+Set optional `durationSeconds` on a section to a whole number from 1 through 14,400. For example, 825 means 13 minutes and 45 seconds. Quiznet prefills the timer and lets the learner edit it before starting. Existing Arabic titles ending in a middle dot and a duration are also recognized. An explicit duration takes precedence.
+
+The file summary lists each section and its question count. Questions keep their order within and across sections. A selected reference sheet uses zero-based positions across the entire quiz. The existing limit of 10,000 questions applies across all sections and quizzes in an import. A JSON quiz export preserves the groups. Editing question text, answers, or the quiz title preserves them too. If you change the question list, the editor warns that saving will remove the grouping.
+
 ### Written answers
 
 Use `"type": "written-answer"` with `acceptedAnswers`: 1–20 distinct, nonempty plain-text answers, up to 2,000 characters each. `caseSensitive` is an optional boolean and defaults to false. Omit `options`, `correctAnswer`, `correctAnswers` and their aliases for this type.

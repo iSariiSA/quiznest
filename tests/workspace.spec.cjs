@@ -31,7 +31,7 @@ test('dialogs focus their form, keep keyboard focus inside, and protect unsaved 
 });
 test('navigation can disappear, quiz columns adapt, and answers survive layout changes',async()=>{
   await bounds(1440,900);
-  const library=await fs.readFile(path.join(directory,'data/library.json'),'utf8');
+  const library=await fs.readFile(path.join(directory,'data/library.sqlite'),'hex');
   await page.getByRole('button',{name:'Search library',exact:true}).click();
   await page.getByRole('searchbox',{name:'Search your library',exact:true}).fill('biology');
   await expect(page.locator('.search-result[data-action="course"]')).toHaveCount(1);
@@ -41,7 +41,7 @@ test('navigation can disappear, quiz columns adapt, and answers survive layout c
   await expect(page.locator('.course-row:visible')).toHaveCount(3);
   await page.locator('#navigation-toggle').click();await expect(page.locator('#sidebar')).toBeHidden();
   await page.locator('#navigation-toggle').click();await expect(page.locator('#sidebar')).toBeVisible();
-  expect(await fs.readFile(path.join(directory,'data/library.json'),'utf8')).toBe(library);
+  expect(await fs.readFile(path.join(directory,'data/library.sqlite'),'hex')).toBe(library);
   await page.locator('.course-row').first().getByRole('button').click();await page.locator('[data-action="start"]').first().click();
   await page.getByRole('button',{name:'Start quiz',exact:true}).click();
   const q=page.locator('.quiz-question-column'),a=page.locator('.quiz-answer-column');
@@ -65,14 +65,14 @@ test('incorrect review uses historical answer indices across pages without writi
     await window.quiznet.change({type:'finish'});
   });
   await page.reload();await page.getByRole('button',{name:'History',exact:true}).click();await page.locator('.history-row').first().click();
-  const before=await fs.readFile(path.join(directory,'data/library.json'),'utf8');
+  const before=await fs.readFile(path.join(directory,'data/library.sqlite'),'hex');
   await page.getByRole('button',{name:'Incorrect (59)',exact:true}).click();
   await expect(page.locator('.review-card')).toHaveCount(50);
   await expect(page.locator('.review-number').nth(1)).toHaveText('3.');
   await page.getByLabel('Review questions',{exact:true}).selectOption('1');
   await expect(page.locator('.review-card')).toHaveCount(9);await expect(page.locator('.review-number').first()).toHaveText('52.');
   await page.getByRole('button',{name:'All questions',exact:true}).click();await expect(page.locator('.review-number').first()).toHaveText('1.');
-  expect(await fs.readFile(path.join(directory,'data/library.json'),'utf8')).toBe(before);
+  expect(await fs.readFile(path.join(directory,'data/library.sqlite'),'hex')).toBe(before);
 });
 test('editor workspace jumps to questions and preserves drafts; brief summary tracks choices safely',async()=>{
   await bounds(1440,900);await page.locator('.course-row').first().getByRole('button').click();

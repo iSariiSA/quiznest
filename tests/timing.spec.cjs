@@ -1,3 +1,4 @@
+const {readStoredLibrary}=require('./fixtures/storage.cjs');
 const {command}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
@@ -36,8 +37,8 @@ test('small stopwatch, hidden question timing, revisits, Explore, restart, resto
   saved=await library();expect(saved.activeSession.timing.elapsedMs).toBe(11000);expect(saved.activeSession.timing.runningSince).toBeNull();
   await page.getByRole('button',{name:'Resume',exact:true}).click();await expect(page.getByRole('timer')).toHaveText('00:11');await page.getByRole('button',{name:'Next',exact:true}).click();
   await now(base+day+2000);await app.close();
-  const file=path.join(directory,'data/library.json'),before=await fs.readFile(file,'utf8');saved=JSON.parse(before);expect(saved.activeSession.timing.elapsedMs).toBe(13000);expect(saved.activeSession.timing.runningSince).toBeNull();
-  await launch();track();expect(await fs.readFile(file,'utf8')).toBe(before);
+  const file=path.join(directory,'data/library.sqlite'),before=await fs.readFile(file,'hex');saved=readStoredLibrary(directory);expect(saved.activeSession.timing.elapsedMs).toBe(13000);expect(saved.activeSession.timing.runningSince).toBeNull();
+  await launch();track();expect(await fs.readFile(file,'hex')).toBe(before);
   await now(base+day*2);await page.getByRole('button',{name:'Resume',exact:true}).click();await expect(page.getByRole('timer')).toHaveText('00:13');await expect(page.locator('.answer-option.chosen')).toHaveCount(2);
   await now(base+day*2+2000);await page.getByRole('button',{name:'Finish',exact:true}).click();await expect(page.locator('.score-value')).toHaveText('50%');
   await expect(page.locator('.question-time')).toHaveText(['Time spent 00:07','Time spent 00:08']);await expect(page.locator('.result-summary')).toContainText('Time 00:15');await expect(page.locator('.attempt-comparison')).toHaveCount(0);

@@ -14,7 +14,7 @@ function fixture(){
 }
 test('dashboard aggregates answers, local days, current hierarchy and full-quiz scores read-only',()=>{
  const d=fixture(),before=structuredClone(d),r=history.analyze(d,{},now);
- assert.deepEqual(r.stats,{sessions:4,correct:4,answers:8,accuracy:50,activeMs:35000,fullTime:2,partialTime:1,untracked:1,missed:1,days:3});
+ assert.deepEqual(r.stats,{sessions:4,correct:4,answers:8,accuracy:50,activeMs:35000,fullTime:2,partialTime:1,untracked:1,missed:1,focused:0,days:3});
  const q=r.quizzes.find(q=>q.title==='Loops');assert.equal(q.bestFull,100);assert.equal(history.percent(q.latestFull),100);assert.equal(q.latest.missedOnly,true);
  const c=r.courses.find(c=>c.title==='Robotics');assert.equal(c.practised,1);assert.equal(c.available,2);assert.equal(r.focus.find(f=>f.id==='long-term').stats.sessions,3);assert.deepEqual(d,before);
 });

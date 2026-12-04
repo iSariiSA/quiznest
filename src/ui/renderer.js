@@ -16,7 +16,7 @@ let data,meta,view={page:'home',courseId:null,unitId:null},busy=false,modal=null
 let updateState=null,updateShown=null;
 let navigationHidden=false,focusNavigationExpanded=false;
 function updateNavigation(){
-  const focused=view.page==='quiz';
+  const focused=['quiz','compose'].includes(view.page);
   document.body.classList.toggle('navigation-hidden',navigationHidden);
   document.body.classList.toggle('navigation-compact',focused&&!focusNavigationExpanded&&!navigationHidden);
   document.body.dataset.page=view.page;
@@ -25,8 +25,8 @@ function updateNavigation(){
   toggle.setAttribute('aria-label',navigationHidden||focused&&!focusNavigationExpanded?tr("Show navigation"):tr("Hide navigation"));
 }
 function toggleNavigation(){
-  if(view.page==='quiz'&&!navigationHidden&&!focusNavigationExpanded)focusNavigationExpanded=true;
-  else {navigationHidden=!navigationHidden;if(view.page==='quiz')focusNavigationExpanded=!navigationHidden;}
+  if(['quiz','compose'].includes(view.page)&&!navigationHidden&&!focusNavigationExpanded)focusNavigationExpanded=true;
+  else {navigationHidden=!navigationHidden;if(['quiz','compose'].includes(view.page))focusNavigationExpanded=!navigationHidden;}
   updateNavigation();
 }
 let draftTimer=null,draftOperation=Promise.resolve(),draftRevision=0,pendingDraft=null;
@@ -97,6 +97,7 @@ async function change(action){
 async function navigate(page,courseId=null,unitId=null){if(view.page==='quiz'&&page!=='quiz'&&data.activeSession)await change({type:'pause'});view={page,courseId,unitId};closeModal();render();$('#main').scrollTop=0;}
 function pageBreadcrumbs(c,u){
   const link=(label,action,name)=>`<button ${act(action)} aria-label="${name}">${label}</button>`,divider=icon('chevron');
+  if(view.page==='compose')return `${link(tr("Library"),'home',tr("Back to Library"))}${divider}<span>${trHtml("Combined quiz",{})}</span>`;
   if(['savedQuestions','savedPractice'].includes(view.page))return `${link(tr("Home"),'dashboard',tr("Back to Home"))}${divider}${view.page==='savedPractice'?`${link(tr("Saved questions"),'savedQuestions',tr("Back to Saved questions"))}${divider}<span>${trHtml("Practice",{})}</span>`:`<span>${trHtml("Saved questions",{})}</span>`}`;
   if(['notebook','mistakePractice'].includes(view.page))return `${link(tr("Daily review"),'dailyReview',tr("Back to Daily review"))}${divider}${view.page==='mistakePractice'?`${link(tr("Mistake notebook"),'notebook',tr("Back to Mistake notebook"))}${divider}<span>${trHtml("Practice",{})}</span>`:`<span>${trHtml("Mistake notebook",{})}</span>`}`;
   if(view.page==='reviewQuestion')return `${link(tr("Daily review"),'dailyReview',tr("Back to Daily review"))}${divider}<span>${trHtml("Review",{})}</span>`;
@@ -110,13 +111,14 @@ function render(){
   closeMenu();
   updateNavigation();
   document.body.classList.toggle('library-root',view.page==='library'&&!view.courseId);
-  $('#sidebar').innerHTML=`<button class="brand" ${act('dashboard')} aria-label="${trHtml("Quiznet home",{})}"><img src="../../assets/brand/mark.svg" alt="" class="brand-mark"><span>Quiznet</span></button><nav class="app-nav" aria-label="${trHtml("Navigation",{})}">${[['dashboard',tr("Home"),'grid',['home','savedQuestions','savedPractice'].includes(view.page)],['home',tr("Library"),'book',['library','instructions'].includes(view.page)],['dailyReview',tr("Daily review"),'clock',['dailyReview','reviewQuestion','notebook','mistakePractice'].includes(view.page)],['history',tr("History"),'clock',['history','result'].includes(view.page)],['explore',tr("Explore"),'grid',view.page==='explore']].map(([action,label,mark,active])=>`<button class="nav-item ${active?'active':''}" ${act(action)} aria-label="${label}" title="${label}" ${active?'aria-current="page"':''}>${icon(mark)}<span>${label}${action==='explore'?`<small>${trHtml("Coming soon",{})}</small>`:''}</span></button>`).join('')}</nav><div class="sidebar-bottom"><button class="nav-item ${view.page==='settings'?'active':''}" ${act('settings')} aria-label="${trHtml("Settings",{})}" title="${trHtml("Settings",{})}" ${view.page==='settings'?'aria-current="page"':''}>${icon('settings')}<span>${trHtml("Settings",{})}</span></button></div>`;
+  $('#sidebar').innerHTML=`<button class="brand" ${act('dashboard')} aria-label="${trHtml("Quiznet home",{})}"><img src="../../assets/brand/mark.svg" alt="" class="brand-mark"><span>Quiznet</span></button><nav class="app-nav" aria-label="${trHtml("Navigation",{})}">${[['dashboard',tr("Home"),'grid',['home','savedQuestions','savedPractice'].includes(view.page)],['home',tr("Library"),'book',['library','instructions'].includes(view.page)],['dailyReview',tr("Daily review"),'clock',['dailyReview','reviewQuestion','notebook','mistakePractice'].includes(view.page)],['history',tr("History"),'clock',['history','result'].includes(view.page)],['explore',tr("Explore"),'grid',view.page==='explore']].map(([action,label,mark,active])=>`<button class="nav-item ${active?'active':''}" ${act(action)} aria-label="${label}" title="${label}" ${active?'aria-current="page"':''}>${icon(mark)}<span>${label}${action==='explore'?`<small>${trHtml("Coming soon",{})}</small>`:''}</span></button>`).join('')}</nav><div class="sidebar-bottom" ${view.page==='quiz'?'hidden':''}><button class="nav-item ${view.page==='settings'?'active':''}" ${act('settings')} aria-label="${trHtml("Settings",{})}" title="${trHtml("Settings",{})}" ${view.page==='settings'?'aria-current="page"':''}>${icon('settings')}<span>${trHtml("Settings",{})}</span></button></div>`;
 
   const c=courseBy(view.courseId),u=c?.units.find(item=>item.id===view.unitId);
   const crumb=pageBreadcrumbs(c,u);
   const creating=view.page==='instructions',studying=['quiz','reviewQuestion','mistakePractice','savedPractice'].includes(view.page);
-  $('#main').innerHTML=`${view.page==='library'&&!c?libraryToolbar():`<header class="topbar"><div class="breadcrumbs">${crumb}</div><div class="top-actions">${view.page!=='settings'?button(`${icon('search')}`,'search','secondary library-search library-icon-button',`aria-label="${trHtml("Search library",{})}" aria-keyshortcuts="Control+k" title="${trHtml("Search library (Ctrl+K)",{})}"`):''}${!creating&&!studying&&!['settings','explore'].includes(view.page)?button(tr("{value0} New quiz",{value0:icon('plus')}),'newQuiz','primary',`${c?`data-course="${c.id}"`:''} ${u?`data-unit="${u.id}"`:''}`):''}${button(tr("{value0} Settings",{value0:icon('settings')}),'settings','text header-settings')}</div></header>`}<div class="main-content" id="content">${pageHeading(c,u)}${view.page==='savedQuestions'?savedQuestionsView():view.page==='savedPractice'?savedPracticeView():view.page==='home'?homeView():view.page==='notebook'?notebookView():view.page==='mistakePractice'?mistakePracticeView():view.page==='dailyReview'?dailyReviewView():view.page==='reviewQuestion'?dailyReviewQuestion():view.page==='quiz'?quizView():view.page==='result'?resultView():view.page==='history'?historyView():view.page==='settings'?settingsView():view.page==='explore'?exploreView():view.page==='instructions'?instructionsView():c?courseView(c,u):libraryView()}</div>`;
+  $('#main').innerHTML=`${view.page==='quiz'?'':view.page==='library'&&!c?libraryToolbar():`<header class="topbar"><div class="breadcrumbs">${crumb}</div><div class="top-actions">${view.page!=='settings'?button(`${icon('search')}`,'search','secondary library-search library-icon-button',`aria-label="${trHtml("Search library",{})}" aria-keyshortcuts="Control+k" title="${trHtml("Search library (Ctrl+K)",{})}"`):''}${!creating&&!studying&&!['settings','explore','compose'].includes(view.page)?button(tr("{value0} New quiz",{value0:icon('plus')}),'newQuiz','primary',`${c?`data-course="${c.id}"`:''} ${u?`data-unit="${u.id}"`:''}`):''}${button(tr("{value0} Settings",{value0:icon('settings')}),'settings','text header-settings')}</div></header>`}<div class="main-content" id="content">${pageHeading(c,u)}${view.page==='compose'?composerView():view.page==='savedQuestions'?savedQuestionsView():view.page==='savedPractice'?savedPracticeView():view.page==='home'?homeView():view.page==='notebook'?notebookView():view.page==='mistakePractice'?mistakePracticeView():view.page==='dailyReview'?dailyReviewView():view.page==='reviewQuestion'?dailyReviewQuestion():view.page==='quiz'?quizView():view.page==='result'?resultView():view.page==='history'?historyView():view.page==='settings'?settingsView():view.page==='explore'?exploreView():view.page==='instructions'?instructionsView():c?courseView(c,u):libraryView()}</div>`;
   updateTimer();
+  if(view.page==='history'&&historyState.tab==='mistakes')loadRepeatedMistakes();
   setTimeout(maybeShowUpdate,0);
 }
 function pageHeading(c,u){
@@ -124,15 +126,17 @@ function pageHeading(c,u){
   const titles={library:u?.title||c?.title||libraryScopeTitle(),history:tr("History"),settings:tr("Settings")};
   const title=titles[view.page];if(!title)return '';
   const description=view.page==='library'?(u?plural(u.quizzes.length,'quiz'):c?plural(c.units.length,'unit')+' · '+plural(stats(c).quizzes,'quiz'):plural(data.courses.length,'course')+' · '+plural(flatten().length,'quiz')):view.page==='settings'?tr("Manage this device."):tr("See your progress and make room for what matters to you.");
-  const actions=view.page==='library'?`<div class="page-actions">${button(`${u?tr("Unit"):c?tr("Course"):tr("Library")} actions ${icon('down')}`,u?'unitMenu':c?'courseMenu':'libraryMenu','secondary',`${c?`data-course="${c.id}"`:''} ${u?`data-unit="${u.id}"`:''} aria-haspopup="menu" aria-expanded="false"`)}</div>`:'';
+  const actions=view.page==='library'?`<div class="page-actions">${button(tr("Combined quiz"),'compose','secondary')}${c&&c.units.some(unit=>unit.quizzes.some(quiz=>quiz.questions.length))?modeTool('mixed',null,'startCourseMixed',`data-course="${esc(c.id)}" ${u?`data-unit="${esc(u.id)}"`:''}`):''}${button(`${u?tr("Unit"):c?tr("Course"):tr("Library")} actions ${icon('down')}`,u?'unitMenu':c?'courseMenu':'libraryMenu','secondary',`${c?`data-course="${c.id}"`:''} ${u?`data-unit="${u.id}"`:''} aria-haspopup="menu" aria-expanded="false"`)}</div>`:'';
   return `<div class="page-heading"><div class="page-title">${view.page==='library'?libraryHeading(c,u,title):`<h1>`+esc(title)+`</h1>`}<p>${esc(description)}</p></div>${actions}</div>`;
 }
 function updateTimer(){
   const s=data?.activeSession,t=s?.timing,now=Date.now(),el=$('#quiz-timer'),question=$('#question-timer');
   if(el){el.textContent=t?timing.duration(timing.elapsed(t,now)):'00:00';el.title=t?.partial?tr("Time recorded since this older attempt was resumed"):tr("Time spent in this quiz");}
   if(question)question.textContent=tr("Question {value0}",{value0:timing.duration(t?(t.questionMs[s.questionIds[s.position]]||0)+timing.elapsed(t,now)-t.elapsedMs:0)});
+  updateExamClock(s,now);
 }
-setInterval(updateTimer,500);
+setInterval(()=>{updateTimer();refreshExamResult();},500);
+initializeExamResults();
 function exploreView(){return `<section class="explore-placeholder" aria-labelledby="explore-title"><h1 id="explore-title">${trHtml("Explore",{})}</h1><p>${trHtml("Coming soon.",{})}</p></section>`;}
 function instructionField(f){
   const p=instructionDraft[f.id],selected=p.mode==='value'?(f.choices?p.value:'value'):p.mode;
@@ -193,59 +197,116 @@ async function exportInstructions(action){
     if(await api.instructions(action==='saveInstructions'?'save':'copy',preferences))toast(action==='saveInstructions'?tr("Instructions saved. Attach them with your study material."):tr("Instructions copied."));
   }catch(error){$('.instruction-error').textContent=error.message;$('.instruction-error').scrollIntoView({block:'nearest'});}
 }
+function sameExamPlan(left, right) {
+  if (left?.minutes !== right?.minutes || left?.transition !== right?.transition) return false;
+  if (!left?.sections || !right?.sections) return !left?.sections && !right?.sections;
+  return left.sections.length === right.sections.length && left.sections.every((section, index) => {
+    const other = right.sections[index];
+    return section.title === other.title && section.count === other.count && section.minutes === other.minutes;
+  });
+}
 function attemptComparison(a){
   const ids=new Set(a.questions.map(q=>q.id));
-  const previous=data.attempts.slice(0,data.attempts.findIndex(item=>item.id===a.id)).findLast(item=>item.quizId===a.quizId&&Boolean(item.missedOnly)===Boolean(a.missedOnly)&&(item.practice?.feedback||'review')===(a.practice?.feedback||'review')&&item.questions.length===ids.size&&item.questions.every(q=>ids.has(q.id)));
+  const previous=data.attempts.slice(0,data.attempts.findIndex(item=>item.id===a.id)).findLast(item=>item.quizId===a.quizId&&practice.attemptScope(item)===practice.attemptScope(a)&&sameExamPlan(item.exam,a.exam)&&(item.practice?.feedback||'review')===(a.practice?.feedback||'review')&&item.questions.length===ids.size&&item.questions.every(q=>ids.has(q.id)));
   if(!previous)return '';
   const difference=pct(a)-pct(previous),score=difference?tr(difference>0?'{points} higher':'{points} lower',{points:i18n.count(Math.abs(difference),'point')}):tr("Same score");
   const comparable=a.timingMode==='active'&&previous.timingMode==='active',delta=a.elapsedSeconds-previous.elapsedSeconds;
   return `<p class="attempt-comparison">${trHtml("Previous: {value0}%{value1}. {value2}{value3}.",{value0:pct(previous),value1:comparable?` · ${timing.duration(previous.elapsedSeconds*1000)}`:'',value2:score,value3:comparable?` · ${delta?tr(delta<0?'{duration} faster':'{duration} slower',{duration:timing.duration(Math.abs(delta)*1000)}):tr("Same time")}`:''})}</p>`;
 }
-function resumeBanner(){return draftBanner()+(data.activeSession?`<div class="resume-banner"><span>${esc(sessionQuiz()?.title)} <small>${trHtml("· In progress",{})}</small></span><div class="button-row">${button(tr("Resume"),'resume','secondary')}${button(icon('more'),'attemptMenu','icon-button text',`aria-label="${trHtml("Unfinished quiz actions",{})}" aria-haspopup="menu" aria-expanded="false"`)}</div></div>`:'');}
+function resumeBanner(){return draftBanner()+((data.pausedSessions||[]).length?`<div class="resume-banner"><span>${trHtml("Saved attempts on this device",{})}</span>${button(tr("Saved attempts"),'savedAttempts','secondary')}</div>`:'')+(data.activeSession?`<div class="resume-banner"><span>${esc(sessionQuiz()?.title)} <small>${trHtml("· In progress",{})}</small></span><div class="button-row">${button(tr("Resume"),'resume','secondary')}${button(icon('more'),'attemptMenu','icon-button text',`aria-label="${trHtml("Unfinished quiz actions",{})}" aria-haspopup="menu" aria-expanded="false"`)}</div></div>`:'');}
 function courseView(c,selectedUnit){
   const units=selectedUnit?[selectedUnit]:c.units;
   return `${resumeBanner()}${courseFocusBanner(c)}${units.map(u=>`<section class="unit-section"><div class="unit-heading">${selectedUnit?`<h2>${trHtml("Quizzes",{})}</h2>`:`<button class="unit-link" ${act('unit',`data-course="${c.id}" data-id="${u.id}"`)}>${esc(u.title)}${icon('chevron')}</button>`}${!selectedUnit?`<div class="button-row">`+button(tr("Unit actions {value0}",{value0:icon('down')}),'unitMenu','text',`data-course="${c.id}" data-unit="${u.id}" aria-label="${trHtml("Manage {value2}",{value2:esc(u.title)})}" aria-haspopup="menu" aria-expanded="false"`)+`</div>`:''}</div><div class="quiz-list">${u.quizzes.map(q=>quizRow(q,c,u)).join('')}${!u.quizzes.length?`<div class="empty-unit">${trHtml("No quizzes.",{})}</div>`:''}</div></section>`).join('')}${!units.length?empty(tr("No units yet.")):''}`;
 }
 function quizRow(q,c,u){
-  const attempts=data.attempts.filter(a=>a.quizId===q.id&&!a.missedOnly),best=attempts.length?attempts.reduce((best,a)=>Math.max(best,pct(a)),0):null;
+  const attempts=data.attempts.filter(a=>a.quizId===q.id&&practice.attemptScope(a)==='full'),best=attempts.length?attempts.reduce((best,a)=>Math.max(best,pct(a)),0):null;
   return `<article class="quiz-row"><div class="quiz-info"><h3>${esc(q.title)}</h3><span>${plural(q.questions.length,'question')}${best!==null?tr(" · Best {value0}%",{value0:best}):''}</span></div>${button(tr("Start"),'start','secondary',`data-id="${q.id}" aria-label="${trHtml("Start {value1}",{value1:esc(q.title)})}"`)}${button(icon('more'),'quizMenu','icon-button text',`data-course="${c.id}" data-unit="${u.id}" data-id="${q.id}" aria-label="${trHtml("Options for {value3}",{value3:esc(q.title)})}" aria-haspopup="menu" aria-expanded="false"`)}</article>`;
-}
-function quizNavigation(s,questions,options){
-  if(!options.showNavigator&&!options.showProgress&&!options.allowFlags)return '';
-  const answered=questions.filter(q=>practice.answered(s,q)).length,flags=s.flaggedQuestionIds||[],pageSize=100,start=Math.floor(s.position/pageSize)*pageSize,end=Math.min(start+pageSize,questions.length),flagged=flags.includes(s.questionIds[s.position]);
-  const tools=`${options.allowFlags?button(`${icon('flag')} ${flagged?tr("Flagged"):tr("Flag")}`,'flagQuestion',`secondary flag-question ${flagged?'is-flagged':''}`,`aria-label="${trHtml("Flag for review",{})}" aria-pressed="${flagged}" title="${flagged?tr("Remove flag"):tr("Flag this question for review")}"`):''}${options.allowFlags&&flags.length?button(tr("Review flags ({value0})",{value0:flags.length}),'reviewFlags','text'):''}${options.showNavigator?button(icon('info'),'navigationHelp','text icon-button',`aria-label="${trHtml("Question status help",{})}" title="${trHtml("Question status help",{})}"`):''}`;
-  return `<section class="quiz-navigation" aria-label="${trHtml("Quiz navigation",{})}"><div class="quiz-progress-label">${options.showNavigator||options.showProgress?`<span>${trHtml("Question {value0} of {value1}",{value0:s.position+1,value1:questions.length})} <span class="muted">${trHtml("· {value2} answered",{value2:answered})}</span></span>`:''}<div class="navigation-tools">${tools}</div></div>${options.showProgress?`<div class="quiz-progress" role="progressbar" aria-label="${trHtml("Question position",{})}" aria-valuemin="0" aria-valuemax="${questions.length}" aria-valuenow="${s.position+1}" aria-valuetext="${trHtml("Question {value2} of {value3}",{value2:s.position+1,value3:questions.length})}"><span style="width:${(s.position+1)/questions.length*100}%"></span></div>`:''}${options.showNavigator?`<nav class="question-squares" aria-label="${trHtml("Questions",{})}">${questions.slice(start,end).map((q,j)=>{const i=start+j,done=practice.answered(s,q),flagged=flags.includes(q.id),current=i===s.position,label=tr("Question {value0}, {value1}{value2}{value3}",{value0:i+1,value1:tr(done?'answered':'unanswered'),value2:flagged?tr(", flagged"):'',value3:current?tr(", current"):''});return `<button class="question-square ${flagged?'flagged':done?'answered':'unanswered'} ${current?'current':''}" ${act('position',`data-index="${i}"`)} aria-label="${label}" title="${label}" ${current?'aria-current="step"':''}>${i+1}${flagged?`<span class="flag-dot" aria-hidden="true"></span>`:''}</button>`;}).join('')}</nav>${questions.length>pageSize?`<div class="palette-pages">${button(tr("Previous"),'position','text',`data-index="${Math.max(0,start-pageSize)}" ${start===0?'disabled':''} aria-label="${trHtml("Previous question group",{})}"`)}<span>${start+1}–${end}</span>${button(tr("Next"),'position','text',`data-index="${end}" ${end===questions.length?'disabled':''} aria-label="${trHtml("Next question group",{})}"`)}</div>`:''}`:''}</section>`;
 }
 function navigationHelp(){const qa=currentQuizAppearance();showModal(tr("Question colors"),`<div class="status-key">${[['current',qa.currentColor?tr("Current"):tr("Blue · Current")],['answered',qa.answeredColor?tr("Answered"):tr("Green · Answered")],['flagged',qa.flaggedColor?tr("Flagged"):tr("Orange · Flagged")],['unanswered',qa.unansweredColor?tr("Unanswered"):tr("Red · Unanswered")]].map(([state,label])=>`<div><span class="question-square ${state}" aria-hidden="true">1</span><span>${label}</span></div>`).join('')}</div><p class="muted">${trHtml("Colors show progress, not correctness.",{})}</p>`,button(tr("Close"),'closeModal','primary'),null);}
 function quizView(){
-  const s=data.activeSession;if(!s){view.page='library';return libraryView();}
-  const quiz=sessionQuiz(),byId=new Map(quiz.questions.map(q=>[q.id,q])),questions=s.questionIds.map(id=>byId.get(id));
-  return quizSurface(quiz,questions,s);
+  const session = data.activeSession;
+  if (!session) { view.page = 'library'; return libraryView(); }
+  const quiz = sessionQuiz();
+  return quizSurface(quiz,quizQuestions(quiz,session),session);
 }
-function quizSurface(quiz,questions,s){
-  const q=questions[s.position],type=questionModel.typeOf(q),selected=questionModel.selectedIndices(q,s.answers[q.id]),options={...practice.defaults,...s.practice};
-  const checked=options.feedback==='instant'&&s.checkedQuestionIds.includes(q.id),correct=checked&&questionModel.reviewedCorrect(q,s.answers[q.id],s.selfCorrectedIndices?.includes(s.position));
-  const orderedOptions=(questionModel.isChoice(q)?(s.optionOrders?.[q.id]||q.options.map((_,i)=>i)):[]).map((i,position)=>({i,position,o:q.options[i]}));
-  return `<div class="quiz-header"><button class="back-link" ${act('pause')}>${trHtml("{value1} Exit",{value1:icon('back')})}</button><h1>${esc(quiz.title)}</h1>${options.showTotalTimer?`<span class="quiz-timer" id="quiz-timer" role="timer" aria-label="${trHtml("Quiz elapsed time",{})}" title="${trHtml("Time spent in this quiz",{})}"></span>`:''}<select class="question-jump" id="question-jump" aria-label="${trHtml("Go to question",{})}">${questions.map((item,i)=>`<option value="${i}" ${s.position===i?'selected':''}>${i+1} / ${questions.length}${(options.feedback==='instant'?s.checkedQuestionIds.includes(item.id):questionModel.validAnswer(item,s.answers[item.id]))?' ✓':''}</option>`).join('')}</select>${button(tr("Quiz actions {value0}",{value0:icon('down')}),'attemptMenu','text','aria-haspopup="menu" aria-expanded="false"')}</div>${quizNavigation(s,questions,options)}<section class="question-panel"><div class="quiz-question-column"><div class="question-prompt" role="heading" aria-level="2">${promptBody(q)}</div><div class="question-meta">${copyQuestionButton('data-copy-source="quiz"',q)}<p class="question-instruction" id="answer-instruction">${esc(tr(type.label))}</p>${options.showQuestionTimer?`<span class="quiz-timer" id="question-timer" role="timer" aria-label="${trHtml("Time spent on this question",{})}" title="${trHtml("Includes previous visits to this question",{})}"></span>`:''}</div></div><div class="quiz-answer-column">${questionModel.isChoice(q)?`<div class="answer-options" role="group" aria-describedby="answer-instruction" aria-label="${trHtml("Answer choices",{})}">${orderedOptions.map(({o,i,position})=>`<button dir="${i18n.direction()}" class="answer-option ${selected.includes(i)?'chosen':''} ${checked?(questionModel.correctIndices(q).includes(i)?'feedback-right':selected.includes(i)?'feedback-wrong':''):''}" ${act('answer',`data-question="${esc(q.id)}" data-index="${i}"`)} aria-pressed="${selected.includes(i)}" ${checked?'disabled':''}><span class="option-letter">${optionLabel(position)}</span><div class="answer-content">${rich(o,q)}</div><span class="option-radio ${type.selection==='multiple'?'option-checkbox':''}">${checked?(questionModel.correctIndices(q).includes(i)?icon('check'):selected.includes(i)?icon('close'):''):selected.includes(i)?icon('check'):''}</span></button>`).join('')}</div>`:responseControls(q,s.answers[q.id],{context:"quiz",disabled:checked})}${checked?`<div class="answer-feedback ${correct?'right':'wrong'}" role="status" aria-live="polite" aria-atomic="true"><strong>${icon(correct?'check':'close')} ${correct?tr("Correct"):tr("Incorrect")}</strong>${!correct?`<div class="feedback-solution"><span>${trHtml(type.selection==='multiple'?'Correct answers':'Correct answer')}</span>${responseCorrectContent(q)}</div>`:''}${writtenReviewControls(q,s.answers[q.id],{source:"quiz",questionId:q.id},s.selfCorrectedIndices?.includes(s.position))}${q.explanation?`<div class="feedback-explanation">${rich(q.explanation,q)}</div>`:''}</div>`:''}</div><div class="question-controls">${button(tr("{value0} Previous",{value0:icon('back')}),'position','secondary',`data-index="${s.position-1}" ${s.position===0?'disabled':''}`)}${s.position===questions.length-1?button(options.feedback==='instant'&&!questionModel.isChoice(q)&&!checked?tr('Check answer'):options.feedback==='instant'&&type.selection==='multiple'&&!checked?tr("Next"):tr("Finish"),'finish','primary'):button(`${options.feedback==='instant'&&!questionModel.isChoice(q)&&!checked?tr('Check answer'):checked&&type.selection!=='single'?tr("Continue"):tr("Next")} ${icon('arrow')}`,'advance','primary',`data-index="${s.position+1}"`)}</div></section>`;
+
+async function changeQuiz(action, trigger) {
+  const root = $('#content');
+  const controls = [...root.querySelectorAll('.answer-option, .question-controls button, .question-square, .palette-pages button, #question-jump')]
+    .filter(control => !control.disabled);
+  root.querySelector('.question-panel, .section-waiting')?.setAttribute('aria-busy','true');
+  for (const control of controls) control.setAttribute('aria-disabled','true');
+  let previous;
+  try {
+    await flushResponses();
+    previous = data.activeSession;
+    data.activeSession = await saveQuizSession(action);
+  } finally {
+    for (const control of controls) control.removeAttribute('aria-disabled');
+    root.querySelector('.question-panel, .section-waiting')?.removeAttribute('aria-busy');
+  }
+  updateQuizSurface(root,sessionQuiz(),data.activeSession,previous);
+  updateTimer();
+  if (trigger && !trigger.isConnected) root.querySelector('.question-controls .primary')?.focus({preventScroll:true});
 }
-function reviewCard(q,i,a){const correct=questionModel.resultCorrect(a,i,q);return `<article class="review-card"><div class="review-top"><span class="review-number">${i+1}.</span><div class="review-question" role="heading" aria-level="2">${promptBody(q)}</div><span class="review-badge ${correct?'right':'wrong'}">${icon(correct?'check':'close')} ${correct?tr("Correct"):tr("Incorrect")}</span></div>${a.questionTimesMs?.[i]!=null?`<p class="question-time">${trHtml("Time spent {value0}{value1}",{value0:timing.duration(a.questionTimesMs[i]),value1:a.timingMode==='active-partial'?tr(" · Since resuming"):''})}</p>`:''}${copyQuestionButton(`data-copy-source="result" data-attempt="${esc(a.id)}" data-index="${i}"`,q)}<div class="review-answers"><div class="${correct?'right-answer':'wrong-answer'}"><span>${trHtml("Your answer",{})}</span>${responseContent(q,a.answers[i])}</div>${!correct?`<div class="right-answer"><span>${trHtml("Correct answer",{})}</span>${responseCorrectContent(q)}</div>`:''}</div>${writtenReviewControls(q,a.answers[i],{source:"result",attemptId:a.id,index:i},a.selfCorrectedIndices?.includes(i))}${q.explanation?`<div class="explanation">${rich(q.explanation,q)}</div>`:''}</article>`;}
+function reviewCard(q,i,a,marks){
+  const answered=quizModes.answered(a,i),correct=questionModel.resultCorrect(a,i,q);
+  const badge=answered?correct?'right':'wrong':'unanswered';
+  const label=answered?correct?'Correct':'Incorrect':'Unanswered';
+  const mark=answered?icon(correct?'check':'close'):icon('flag');
+  const response=answered?responseContent(q,a.answers[i]):'<p class="muted">'+trHtml("No answer",{})+'</p>';
+  return `<article class="review-card" data-result-question="${i}" tabindex="-1">
+    <div class="review-top"><span class="review-number">${i+1}.</span><div class="review-question" role="heading" aria-level="2">${promptBody(q)}</div><span class="review-badge ${badge}">${mark} ${esc(tr(label))}</span></div>
+    ${reviewSignals(i,marks,reviewConfidence(a,i))}
+    ${a.questionTimesMs?.[i]!=null?`<p class="question-time">${trHtml("Time spent {value0}{value1}",{value0:timing.duration(a.questionTimesMs[i]),value1:a.timingMode==='active-partial'?tr(" · Since resuming"):''})}</p>`:''}
+    ${copyQuestionButton(`data-copy-source="result" data-attempt="${esc(a.id)}" data-index="${i}"`,q)}
+    <div class="review-answers"><div class="${answered?(correct?'right-answer':'wrong-answer'):'unanswered-response'}"><span>${trHtml("Your answer",{})}</span>${response}</div>
+    ${!correct?`<div class="right-answer"><span>${trHtml("Correct answer",{})}</span>${responseCorrectContent(q)}</div>`:''}</div>
+    ${reviewNote(a,i)}${answered?writtenReviewControls(q,a.answers[i],{source:"result",attemptId:a.id,index:i},a.selfCorrectedIndices?.includes(i)):''}
+    ${q.explanation?`<div class="explanation">${rich(q.explanation,q)}</div>`:''}</article>`;
+}
 function questionPager(total,size,page,kind){
   if(total<=size)return '';
   const pages=Math.ceil(total/size),label=kind==='editor'?tr("Edit questions"):tr("Review questions");
   return `<div class="question-pages"><label for="${kind}-page">${label}<select id="${kind}-page" aria-label="${label}">${Array.from({length:pages},(_,index)=>`<option value="${index}" ${index===page?'selected':''}>${trHtml("{value2}–{value3} of {value4}",{value2:index*size+1,value3:Math.min((index+1)*size,total),value4:total})}</option>`).join('')}</select></label><div class="button-row">${button(tr("Previous questions"),kind+'Page','secondary',`data-index="${page-1}" ${page===0?'disabled':''}`)}${button(tr("Next questions"),kind+'Page','secondary',`data-index="${page+1}" ${page===pages-1?'disabled':''}`)}</div></div>`;
 }
-function resultView(){
-  const a=data.attempts.find(a=>a.id===view.attemptId)||data.attempts.at(-1);if(!a)return empty(tr("No results yet."),'home',tr("Library"));
-  const page=view.reviewPage||0,start=page*REVIEW_PAGE_SIZE;
-  const reviewQuestions=a.questions.map((q,i)=>({q,i})).filter(({q,i})=>!view.incorrectOnly||!questionModel.resultCorrect(a,i,q));
-
-  return `<p class="eyebrow">${trHtml("Quiz complete",{})}</p><section class="result-summary"><div><h1>${esc(a.title)}</h1><span>${trHtml("{value1} / {value2} correct{value3} · {value4} {value5}",{value1:a.score,value2:a.total,value3:a.practice?.feedback==='instant'?tr(" · Instant feedback"):'',value4:a.timingMode==='active-partial'?tr("Tracked time"):tr("Time"),value5:timing.duration(a.elapsedSeconds*1000)})}</span>${attemptComparison(a)}</div><strong class="score-value">${pct(a)}%</strong><div class="button-row">${button(icon('download')+' '+tr('Export study report'),'studyReport','secondary',`data-id="${esc(a.id)}"`)}${practice.missed(a).length?button(tr("Practice missed questions"),'startMissed','primary',`data-id="${a.id}"`):''}${find(a.quizId)?button(tr("Retry"),'start','secondary',`data-id="${a.quizId}"`):''}${button(tr("Back to Library"),'home','text')}</div></section><div class="review-filters" role="group" aria-label="${trHtml("Review filter",{})}">${button(tr("All questions"),'filterReview',view.incorrectOnly?'secondary':'secondary selected',`data-filter="all" aria-pressed="${!view.incorrectOnly}"`)}${button(tr("Incorrect ({value0})",{value0:a.total-a.score}),'filterReview',view.incorrectOnly?'secondary selected':'secondary',`data-filter="incorrect" aria-pressed="${Boolean(view.incorrectOnly)}"`)}</div>${questionPager(reviewQuestions.length,REVIEW_PAGE_SIZE,page,'review')}<div class="review-list">${reviewQuestions.slice(start,start+REVIEW_PAGE_SIZE).map(({q,i})=>reviewCard(q,i,a)).join('')}${!reviewQuestions.length?`<p class="empty-message">${trHtml("No incorrect answers in this attempt.",{})}</p>`:''}</div>`;
+function sectionResultDetails(attempt) {
+  if (!attempt.exam?.sections) return '';
+  let offset = 0;
+  const rows = attempt.exam.sections.map(section => {
+    let correct = 0;
+    const end = offset + section.count;
+    for (; offset < end; offset++) {
+      if (questionModel.resultCorrect(attempt, offset, attempt.questions[offset])) correct++;
+    }
+    const score = trHtml("{correct} of {total} correct", {
+      correct: i18n.number(correct), total: i18n.number(section.count)
+    });
+    return `<li><bdi>${esc(section.title)}</bdi><span>${score}</span></li>`;
+  });
+  return `<details class="section-results"><summary>${trHtml("Section results", {})}</summary><ul>${rows.join('')}</ul></details>`;
 }
-async function studyReportDialog(id){
-  const info=await api.studyReportInfo(id);
-  const timeNote=info.coverage==='legacy'?tr("This older attempt has no per-question timing. Missing times will be labelled."):info.coverage==='partial'?tr("Timing is partial. The report labels recorded time and leaves missing times unknown."):tr("Recorded times include revisits and exclude pauses and time outside the app.");
-  showModal(tr("Study report"),`<p class="modal-intro"><strong>${esc(info.title)}</strong><br>${trHtml("{value1} · {value2} incorrect",{value1:plural(info.total,'question'),value2:info.incorrect})}</p><p>${trHtml("Save one Markdown file to attach to another agent. It includes questions, choices, your answers, the saved answer key and explanations, code, embedded diagrams, timings, and tutor instructions.",{})}</p><label>${trHtml("Include",{})}<select name="scope" id="study-report-scope" aria-label="${trHtml("Include",{})}"><option value="all">${trHtml("All questions",{})}</option><option value="focus" ${info.focus?'':'disabled'}>${trHtml("Mistakes and most time spent",{})}</option></select></label><p id="study-report-count" class="muted">${trHtml("{value4} will be included, across all result pages.",{value4:plural(info.total,'question')})}</p><p class="muted">${trHtml("Time highlights use the top 20% with positive recorded time, up to five questions. Time alone does not indicate a mistake.",{})}</p><p class="muted">${timeNote}</p><p class="muted">${trHtml("Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.",{})}</p>`,modalButtons(tr("Save Markdown")),async values=>{const current=modal;if(await api.exportStudyReport(id,values.get('scope'))){if(modal===current)closeModal();toast(tr("Study report saved."));}});
-  modal.studyReport=info;
+function resultView(){
+  const attempt=data.attempts.find(item=>item.id===view.attemptId)||data.attempts.at(-1);
+  if(!attempt)return empty(tr("No results yet."),'home',tr("Library"));
+  const groups=practice.reviewGroups(attempt,data.savedQuestions?.items);
+  const filter=view.reviewFilter||'all',indices=groups[filter];
+  const page=Math.max(0,Math.min(view.reviewPage||0,Math.ceil(indices.length/REVIEW_PAGE_SIZE)-1)),start=page*REVIEW_PAGE_SIZE;
+  const marks=Object.fromEntries(['starred','flagged','longest'].map(key=>[key,new Set(groups[key])]));
+  const attrs=`data-id="${esc(attempt.id)}"`;
+  const subtitle=trHtml("{value1} / {value2} correct{value3} · {value4} {value5}",{
+    value1:attempt.score,value2:attempt.total,value3:attempt.practice?.feedback==='instant'?tr(" · Instant feedback"):'',
+    value4:attempt.timingMode==='active-partial'?tr("Tracked time"):tr("Time"),value5:timing.duration(attempt.elapsedSeconds*1000)
+  });
+  const actions=[
+    button(tr("Retry"),'startRetry','primary',attrs),
+    groups.incorrect.length?button(tr("Practice missed questions"),'startMissed','secondary',attrs):'',
+    button(icon('download')+' '+tr('Export study report'),'studyReport','secondary',attrs),
+    button(tr("Back to Library"),'home','text')
+  ].join('');
+  const cards=indices.slice(start,start+REVIEW_PAGE_SIZE).map(index=>reviewCard(attempt.questions[index],index,attempt,marks)).join('');
+  const emptyState=filter==='incorrect'?tr("No incorrect answers in this attempt."):tr("No questions match this review filter.");
+  return `<p class="eyebrow">${trHtml("Quiz complete",{})}</p><section class="result-summary"><div><h1>${esc(attempt.title)}</h1><span>${subtitle}</span>${examResultSummary(attempt,groups)}${attemptComparison(attempt)}</div><strong class="score-value">${pct(attempt)}%</strong><div class="button-row">${actions}</div></section>${sectionResultDetails(attempt)}${reviewFilters(groups,filter)}${questionPager(indices.length,REVIEW_PAGE_SIZE,page,'review')}<div class="review-list">${cards}${!indices.length?`<p class="empty-message">${esc(emptyState)}</p>`:''}</div>`;
 }
 async function backupHistory(){const snapshots=await api.backupHistory();showModal(tr("Backup history"),`<p class="muted">${trHtml("A backup is kept before the first library change each day, and before imports, deletions, and restores. Up to {value0} backups / {value1} MB; a larger newest backup is kept on its own. Keep exported backups on another drive too.",{value0:displayPrefs.recoveryCount,value1:displayPrefs.recoveryMiB})}</p><div class="import-preview">${snapshots.length?snapshots.map(s=>`<div class="snapshot-row"><span><strong>${esc(i18n.date(s.createdAt,{dateStyle:"medium",timeStyle:"short"}))}</strong><small>${trHtml("{value1} · {value2} MB",{value1:esc(s.reason),value2:(s.bytes/1024/1024).toFixed(2)})}</small></span>${button(tr("Restore…"),'restoreSnapshot','secondary',`data-id="${esc(s.id)}"`)}</div>`).join(''):`<p>${trHtml("No saved backups yet.",{})}</p>`}</div>`,`${button(tr("Close"),'closeModal','secondary')}${button(tr("Create backup now"),'createSnapshot','primary')}`);}
 function restoreConfirmation(p){showModal(tr("Restore this library?"),`<p><strong>${esc(p.filename)}</strong> ${trHtml("contains {value1} and {value2}.",{value1:plural(p.courses,'course'),value2:plural(p.quizzes,'quiz')})}</p><p>${trHtml("This will replace your current library. A separate copy of it will be kept in the data folder and backup history.",{})}</p>`,modalButtons(tr("Restore")),async()=>{data=await api.restoreConfirm(p.token);await navigate('library');toast(tr("Restored."));});}
@@ -260,7 +321,17 @@ function showMenu(trigger,items){
   el.style.top=`${Math.max(32,Math.min(innerHeight-el.offsetHeight-8,rect.bottom+5))}px`;
   el.querySelector('button')?.focus();
 }
-function attemptMenu(trigger){if(data.activeSession)showMenu(trigger,[[tr("Discard attempt…"),'discard','',true]]);}
+function attemptMenu(trigger){
+  if(!data.activeSession)return;
+  const items=[[tr("Discard attempt…"),'discard','',true]];
+  const exam=data.activeSession.exam;
+  if(exam&&!exam.waiting){
+    if(exam.sections && exam.sectionIndex < exam.sections.length-1){
+      if(view.page==='quiz')items.unshift([tr("End section"),'nextSection']);
+    }else items.unshift([tr("Submit exam"),'submitExam']);
+  }
+  showMenu(trigger,items);
+}
 function itemMenu(trigger,type){
   const courseId=trigger.dataset.course,unitId=trigger.dataset.unit,quizId=trigger.dataset.id;
   const attrs=`data-course="${esc(courseId)}"${unitId?` data-unit="${esc(unitId)}"`:''}${quizId?` data-id="${esc(quizId)}"`:''}`;
@@ -280,7 +351,10 @@ function showModal(title,body,footer,onSubmit,wide=false,isEditor=false,isImport
     e.preventDefault();if(!modal?.onSubmit||busy)return;busy=true;const values=new FormData(e.target),controls=(editor?[...e.target.elements]:[e.submitter]).filter(el=>el&&!el.disabled);for(const control of controls)control.disabled=true;
     try{await modal.onSubmit(values);}catch(error){const errorBox=$('.form-error');if(errorBox)errorBox.textContent=error.message;else toast(error.message);}finally{busy=false;for(const control of controls)if(control.isConnected)control.disabled=false;}
   });
-  setTimeout(()=>($('.modal-body input:not([disabled]):not([type="radio"]):not([type="hidden"]), .modal-body textarea:not([disabled]), .modal-body select:not([disabled])')||$('.modal button:not([disabled])'))?.focus(),0);
+  setTimeout(()=>{
+    const fields=document.querySelectorAll('.modal-body input:not([disabled]):not([type="radio"]):not([type="hidden"]), .modal-body textarea:not([disabled]), .modal-body select:not([disabled])');
+    ([...fields].find(field=>field.getClientRects().length)||$('.modal button:not([disabled])'))?.focus();
+  },0);
 }
 function closeModal(){releaseImportPreview();postponeUpdateDialog();if(editor)flushDraft().then(()=>{if(!editor&&view.page==='library')render();}).catch(error=>toast(error.message));modal=null;editor=null;$('#modal-root').innerHTML='';$('.app-shell').inert=false;$('#navigation-toggle').disabled=false;if(previousFocus?.isConnected)previousFocus.focus();previousFocus=null;setTimeout(maybeShowUpdate,0);}
 const submit=(label,cls='primary')=>`<button class="btn ${cls}" type="submit">${label}</button>`;
@@ -311,44 +385,68 @@ function previewQuestion(q){return `<div class="preview-prompt">${promptBody(q)}
 function renderEditor(resetScroll=false){
   const e=editor;
   e.page=Math.max(0,Math.min(e.page||0,Math.ceil(e.questions.length/EDITOR_PAGE_SIZE)-1));
+  const sourceQuiz = e.quizId ? find(e.quizId)?.quiz : null;
+  const sectionWarning = sourceQuiz?.sections && !quizModes.retainedSections(sourceQuiz, e.questions)
+    ? `<p class="import-warnings" role="status">${trHtml("Saving this question list will remove the imported section names and groups.",{})}</p>` : '';
   const start=e.page*EDITOR_PAGE_SIZE;
   const scroll=resetScroll?0:$('.modal-body')?.scrollTop||0,open=[...document.querySelectorAll('.editor-preview[open]')].map(el=>el.dataset.preview);
-  showModal(e.quizId?tr("Edit quiz"):tr("New quiz"),`${e.quizId?`<p class="modal-intro">${esc(courseBy(e.courseId)?.title)} → ${esc(courseBy(e.courseId)?.units.find(u=>u.id===e.unitId)?.title)}</p>`:destinationFields(e.destination,'editor')}<label>${trHtml("Quiz title",{})}<input data-editor="title" value="${esc(e.title)}" placeholder="${trHtml("Quiz 1",{})}" required maxlength="200"></label>${referenceEditor()}${questionPager(e.questions.length,EDITOR_PAGE_SIZE,e.page,'editor')}<div class="editor-layout"><nav class="editor-outline" aria-label="${trHtml("Editor questions",{})}"><strong>${trHtml("Questions",{})}</strong>${e.questions.slice(start,start+EDITOR_PAGE_SIZE).map((q,i)=>button(`${start+i+1}. ${esc(content.plain(q.prompt,q.format).slice(0,55)||tr("New question"))}`,'editorJump','text',`data-index="${start+i}"`)).join('')}</nav><div class="editor-questions">${e.questions.slice(start,start+EDITOR_PAGE_SIZE).map((q,i)=>editorQuestion(q,start+i,e.questions.length)).join('')}</div></div>${button(tr("{value0} Add question",{value0:icon('plus')}),'addQuestion','secondary')}<p class="muted" id="draft-status" role="status">${e.dirty?tr("Saving draft…"):meta.draft?tr("Draft saved on this device"):tr("Changes will be saved as a recovery draft.")}</p><p class="muted">${trHtml("Close keeps this draft. Cancel discards it.",{})}</p>`,`${button(tr("Cancel"),'cancelEditor','secondary',`title="${trHtml("Discard this editor draft",{})}"`)}${submit(tr("Save quiz"))}`,async()=>{const {quizId,courseId,unitId,title,questions,destination}=editor;const target=destinationTarget(destination);try{await flushDraft();await change({type:'saveQuiz',quizId,courseId,unitId,title,questions,reference:editorReference(),...(!quizId?{target}:{})});}catch(error){const question=error.message.match(/Question (\d+)/);if(question){editor.page=Math.floor((Number(question[1])-1)/EDITOR_PAGE_SIZE);renderEditor();}throw error;}editor=null;let warning='';try{await clearDraft();}catch(error){warning=' '+tr('The quiz was saved, but the recovery draft could not be removed: {message}',{message:tr(error.message)});}await navigateTarget(quizId?{courseId,unitId}:target);toast('Saved.'+warning);},true,true);
+  showModal(e.quizId?tr("Edit quiz"):tr("New quiz"),`${e.quizId?`<p class="modal-intro">${esc(courseBy(e.courseId)?.title)} → ${esc(courseBy(e.courseId)?.units.find(u=>u.id===e.unitId)?.title)}</p>`:destinationFields(e.destination,'editor')}<label>${trHtml("Quiz title",{})}<input data-editor="title" value="${esc(e.title)}" placeholder="${trHtml("Quiz 1",{})}" required maxlength="200"></label>${sectionWarning}${referenceEditor()}${questionPager(e.questions.length,EDITOR_PAGE_SIZE,e.page,'editor')}<div class="editor-layout"><nav class="editor-outline" aria-label="${trHtml("Editor questions",{})}"><strong>${trHtml("Questions",{})}</strong>${e.questions.slice(start,start+EDITOR_PAGE_SIZE).map((q,i)=>button(`${start+i+1}. ${esc(content.plain(q.prompt,q.format).slice(0,55)||tr("New question"))}`,'editorJump','text',`data-index="${start+i}"`)).join('')}</nav><div class="editor-questions">${e.questions.slice(start,start+EDITOR_PAGE_SIZE).map((q,i)=>editorQuestion(q,start+i,e.questions.length)).join('')}</div></div>${button(tr("{value0} Add question",{value0:icon('plus')}),'addQuestion','secondary')}<p class="muted" id="draft-status" role="status">${e.dirty?tr("Saving draft…"):meta.draft?tr("Draft saved on this device"):tr("Changes will be saved as a recovery draft.")}</p><p class="muted">${trHtml("Close keeps this draft. Cancel discards it.",{})}</p>`,`${button(tr("Cancel"),'cancelEditor','secondary',`title="${trHtml("Discard this editor draft",{})}"`)}${submit(tr("Save quiz"))}`,async()=>{const {quizId,courseId,unitId,title,questions,destination}=editor;const target=destinationTarget(destination);try{await flushDraft();await change({type:'saveQuiz',quizId,courseId,unitId,title,questions,reference:editorReference(),...(!quizId?{target}:{})});}catch(error){const question=error.message.match(/Question (\d+)/);if(question){editor.page=Math.floor((Number(question[1])-1)/EDITOR_PAGE_SIZE);renderEditor();}throw error;}editor=null;let warning='';try{await clearDraft();}catch(error){warning=' '+tr('The quiz was saved, but the recovery draft could not be removed: {message}',{message:tr(error.message)});}await navigateTarget(quizId?{courseId,unitId}:target);toast('Saved.'+warning);},true,true);
   modal.destination=e.destination;
   for (const index of open) $(`.editor-preview[data-preview="${index}"]`)?.setAttribute('open','');
   for(let index=start;index<Math.min(start+EDITOR_PAGE_SIZE,e.questions.length);index++){const q=e.questions[index];if(q.code!==undefined)$(`[data-editor="code"][data-index="${index}"]`).value=q.code;}
   setTimeout(()=>{$('.modal-body')?.scrollTo(0,scroll);},0);
 }
-async function startQuiz(quizId,shuffle=false,attemptId=null){
-  if(data.activeSession){showModal(tr("Unfinished quiz"),`<p>${esc(sessionQuiz()?.title)}</p>`,`${button(tr("Resume"),'resume','primary')}${button(tr("Discard…"),'discard','secondary')}`,null);return;}
+async function startQuiz(quizId,shuffle=false,attemptId=null,retry=false,courseSelection=null){
   const source=attemptId?data.attempts.find(a=>a.id===attemptId):null;
-  const quiz=attemptId?(source?practice.sessionQuiz(data,{quizId:source.quizId,sourceAttemptId:source.id}):null):find(quizId)?.quiz;
-  if(!quiz?.questions.length)return;
-  const preset=practice.builtins.find(p=>p.id===(attemptId?'practice':'test'));
-  const defaults=attemptId?preset.options:displayPrefs.study;
+  const place=find(quizId||source?.quizId),course=courseSelection?courseBy(courseSelection.courseId):place?.course||courseBy(source?.mixed?.courseId);
+  const quiz=retry?source:attemptId?(source?practice.sessionQuiz(data,{quizId:source.quizId,sourceAttemptId:source.id}):null):place?.quiz;
+  if(!courseSelection&&!quiz?.questions.length)return;
+  const missedShortcut=attemptId&&!retry;
+  const preset=practice.builtins.find(p=>p.id===(missedShortcut?'practice':'test'));
+  const defaults=missedShortcut?preset.options:displayPrefs.study;
   const {shuffleQuestions,...options}=defaults;
-  const customized=!attemptId&&(shuffleQuestions||Object.keys(options).some(key=>Boolean(options[key])!==Boolean(preset.options[key])||typeof options[key]==='string'&&options[key]!==preset.options[key]));
-  startDraft={quizId:quiz.id,attemptId,title:quiz.title,count:quiz.questions.length,profileId:customized?'custom':preset.id,options:{...preset.options,...options},shuffle:shuffle||Boolean(shuffleQuestions)||preset.shuffle};
+  const customized=!missedShortcut&&(shuffleQuestions||Object.keys(options).some(key=>Boolean(options[key])!==Boolean(preset.options[key])||typeof options[key]==='string'&&options[key]!==preset.options[key]));
+  startDraft={quizId:retry?source.quizId:quiz?.id,attemptId,title:quiz?.title??course?.title,count:quiz?.questions.length??0,
+    ...(retry?{groups:practice.reviewGroups(source,data.savedQuestions?.items),scopes:['all']}:{}),profileId:customized?'custom':preset.id,options:{...preset.options,...options},shuffle:shuffle||Boolean(shuffleQuestions)||preset.shuffle};
   if(shuffle)startDraft.profileId='custom';
+  setupStartModes(startDraft,course,courseSelection?.unitId,quiz);
   renderStart();
 }
 function readStart(){
-  const f=new FormData($('#modal-form'));startDraft.options={feedback:f.get('feedback'),shuffleAnswers:f.has('shuffleAnswers'),...Object.fromEntries(practice.displays.map(([key])=>[key,f.has(key)]))};startDraft.shuffle=f.has('shuffle');
+  const f=new FormData($('#modal-form'));
+  const {feedback,trackConfidence}=startDraft.options;
+  startDraft.options={feedback:f.get('feedback')??feedback,shuffleAnswers:f.has('shuffleAnswers'),
+    ...Object.fromEntries(practice.displays.map(([key])=>[key,f.has(key)]))};
+  if(f.has('allowNotes'))startDraft.options.allowNotes=true;
+  if(trackConfidence)startDraft.options.trackConfidence=true;
+  startDraft.shuffle=f.has('shuffle');
 }
 function renderStart(){
   const d=startDraft,profiles=[...practice.builtins,...(data.practicePresets||[])],custom=data.practicePresets?.some(p=>p.id===d.profileId);
-  showModal(tr("Before you start"),`<div class="start-summary"><div><p class="eyebrow">${trHtml("Quiz",{})}</p><h3>${esc(d.title)}</h3></div><span>${plural(d.count,'question')}</span></div><div class="start-primary-options"><div class="preset-row"><label>${trHtml("Preset",{})}<select id="start-preset" aria-label="${trHtml("Preset",{})}">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===d.profileId?'selected':''}>${esc(practice.builtins.some(item=>item.id===p.id)?tr(p.name):p.name)}</option>`).join('')}<option value="custom" ${d.profileId==='custom'?'selected':''}>${trHtml("Custom",{})}</option></select></label>${button(tr("Save as…"),'showPresetSave','text')}${custom?button(icon('trash'),'deletePreset','text icon-button',`aria-label="${trHtml("Delete preset",{})}"`):''}</div><div class="preset-save" hidden><input id="preset-name" aria-label="${trHtml("Preset name",{})}" maxlength="60" placeholder="${trHtml("Preset name",{})}" disabled>${button(tr("Save preset"),'savePreset','secondary')}</div><label>${trHtml("Answer feedback",{})}<select name="feedback" aria-label="${trHtml("Answer feedback",{})}"><option value="review" ${d.options.feedback==='review'?'selected':''}>${trHtml("Review after finishing",{})}</option><option value="instant" ${d.options.feedback==='instant'?'selected':''}>${trHtml("Instant feedback",{})}</option></select></label></div><fieldset class="start-option-group"><legend>${trHtml("Display & navigation",{})}</legend><div class="practice-options">${practice.displays.map(([key,label])=>`<label><input type="checkbox" name="${key}" data-practice ${d.options[key]?'checked':''}>${esc(tr(label))}</label>`).join('')}</div></fieldset><fieldset class="start-option-group"><legend>${trHtml("Question order",{})}</legend><div class="practice-options"><label><input type="checkbox" name="shuffleAnswers" data-practice ${d.options.shuffleAnswers?'checked':''}>${trHtml("Shuffle answer choices",{})}</label><label><input type="checkbox" name="shuffle" data-practice ${d.shuffle?'checked':''}>${trHtml("Shuffle questions",{})}</label></div></fieldset><p class="muted start-note">${trHtml("{value12} Timers record even when hidden.",{value12:d.options.feedback==='instant'?tr("Answers lock on feedback. For multiple answers, use Next."):tr("Answers stay editable until you finish.")})}</p>`,modalButtons(tr("Start quiz")),async()=>{
-    readStart();await change({type:d.attemptId?'startMissed':'start',quizId:d.quizId,attemptId:d.attemptId,shuffle:d.shuffle,practice:d.options});await navigate('quiz');
+  const totals=startModeTotals(d),{count}=totals;
+  showModal(tr("Before you start"),`<div class="start-summary"><div><p class="eyebrow">${tr(d.mix?.enabled?'Mixed practice':d.examination.enabled?'Timed exam':'Quiz')}</p><h3>${esc(d.mix?.enabled?courseBy(d.mix.courseId)?.title:d.title)}</h3><p id="start-summary-details">${esc(startSummaryDetails(d))}</p></div><span id="start-question-count" role="status">${plural(count,'question')}</span></div>${startModeControls(d,totals)}${d.groups&&!d.mix?.enabled?retryPicker(d.groups,d.scopes):''}<div class="start-primary-options"><div class="preset-row"><label>${trHtml("Preset",{})}<select id="start-preset" aria-label="${trHtml("Preset",{})}">${profiles.map(p=>`<option value="${esc(p.id)}" ${p.id===d.profileId?'selected':''}>${esc(practice.builtins.some(item=>item.id===p.id)?tr(p.name):p.name)}</option>`).join('')}<option value="custom" ${d.profileId==='custom'?'selected':''}>${trHtml("Custom",{})}</option></select></label>${button(tr("Save as…"),'showPresetSave','text')}${custom?button(icon('trash'),'deletePreset','text icon-button',`aria-label="${trHtml("Delete preset",{})}"`):''}</div><div class="preset-save" hidden><input id="preset-name" aria-label="${trHtml("Preset name",{})}" maxlength="60" placeholder="${trHtml("Preset name",{})}" disabled>${button(tr("Save preset"),'savePreset','secondary')}</div><label>${trHtml("Answer feedback",{})}<select name="feedback" aria-label="${trHtml("Answer feedback",{})}" ${d.examination.enabled?'disabled':''}><option value="review" ${d.examination.enabled||d.options.feedback==='review'?'selected':''}>${trHtml("Review after finishing",{})}</option><option value="instant" ${!d.examination.enabled&&d.options.feedback==='instant'?'selected':''}>${trHtml("Instant feedback",{})}</option></select></label></div><fieldset class="start-option-group"><legend>${trHtml("Display & navigation",{})}</legend><div class="practice-options">${practice.displays.map(([key,label])=>`<label><input type="checkbox" name="${key}" data-practice ${d.options[key]?'checked':''}>${esc(tr(label))}</label>`).join('')}</div></fieldset><fieldset class="start-option-group"><legend>${trHtml("Study tools",{})}</legend><div class="practice-options"><label><input type="checkbox" name="allowNotes" data-practice ${d.options.allowNotes?'checked':''}>${trHtml("Question notes",{})}</label></div></fieldset><fieldset class="start-option-group"><legend>${trHtml("Question order",{})}</legend><div class="practice-options"><label><input type="checkbox" name="shuffleAnswers" data-practice ${d.options.shuffleAnswers?'checked':''}>${trHtml("Shuffle answer choices",{})}</label><label><input type="checkbox" name="shuffle" data-practice ${d.shuffle?'checked':''}>${trHtml("Shuffle questions",{})}</label></div></fieldset><p class="muted start-note">${esc(startFeedbackNote(d))}</p>`,modalButtons(tr("Start quiz")),async()=>{
+    readStart();
+    const modes=startModeTotals(d),mix=d.mix?.enabled?d.mix:null;
+    const type=mix?'startMixed':d.groups?'startRetry':d.attemptId?'startMissed':'start';
+    const sections=configuredSections(d);
+    const exam=sections?{sections,transition:d.examination.transition,count:modes.count}:
+      d.examination.enabled?{minutes:d.examination.minutes,count:modes.count}:undefined;
+    await change({type,quizId:d.quizId,attemptId:d.attemptId,scopes:d.scopes,shuffle:d.shuffle,practice:d.options,
+      ...(mix?{courseId:mix.courseId,unitIds:mix.unitIds,count:mix.count}:{}),...(exam?{exam}:{})});
+    await navigate('quiz');
   });
   document.querySelector('.modal').classList.add('start-options-dialog');
+  modal.startOptions=true;
+  $('#modal-form button[type="submit"]').disabled=count===0;
 }
 
-async function completeQuiz(){await change({type:'finish'});view={page:'result',attemptId:data.attempts.at(-1).id};closeModal();render();$('#main').scrollTop=0;}
+function showQuizResult(attemptId){view={page:'result',attemptId};closeModal();render();$('#main').scrollTop=0;}
+async function completeQuiz(){await change({type:'finish'});showQuizResult(data.attempts.at(-1).id);}
 async function revealCurrent(){
   const s=data.activeSession,q=sessionQuiz()?.questions.find(q=>q.id===s?.questionIds[s.position]);
-  if(s?.practice?.feedback!=='instant'||!q||questionModel.typeOf(q).selection==='single'||s.checkedQuestionIds.includes(q.id))return false;
+  if(s?.practice?.feedback!=='instant'||!q||practice.autoCheck(s.practice,q)||s.checkedQuestionIds.includes(q.id))return false;
   if(!questionModel.validAnswer(q,s.answers[q.id])){toast(tr("Select an answer."));return true;}
-  await change({type:'checkAnswer',questionId:q.id});render();$('.answer-feedback')?.scrollIntoView({block:'nearest'});return true;
+  await changeQuiz({type:'checkAnswer',questionId:q.id});return true;
 }
 function manage(action,b){
   const quizId=b.dataset.id,courseId=b.dataset.course,unitId=b.dataset.unit;
@@ -408,7 +506,7 @@ async function importQuestions(destinationOverride){
     const draft={...preview,destination,packIndex:0,questionIndex:0,onlyIssues:false,answerRevealed:false,loading:false,request:0,current:await api.importQuestion(preview.token,0,0)};
     inspectVisibleImportQuestion(draft,0,0,draft.current);
     clearTimeout(toast.timer);$('#toast').classList.remove('visible');
-    showModal(tr("Import"),`<p class="modal-intro">${esc(preview.filename)} · ${plural(preview.report.total,'question')} · ${plural(preview.packs.length,'quiz')}</p><details class="import-file-summary"><summary>${trHtml("File summary ·",{})} <span id="import-flagged-count">${trHtml("{value3} flagged for review",{value3:plural(preview.report.flagged,'question')})}</span></summary><div class="import-preview">${preview.packs.map(p=>`<div><strong>${esc(p.title)}</strong><span>${trHtml("{value1} → {value2} · {value3} questions",{value1:esc(p.course),value2:esc(p.unit),value3:p.count})}</span></div>`).join('')}</div><p class="muted">${questionModel.types.map(t=>`${esc(tr(t.label))}: ${preview.report.counts[t.id]}`).join(' · ')}</p></details>${preview.report.warnings.length?`<aside class="import-warnings"><strong>${trHtml("Review before importing",{})}</strong><ul>${preview.report.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></aside>`:''}<p class="muted">${trHtml("{value7}All questions will be imported. These local checks do not verify factual correctness or source references.",{value7:preview.report.comparedWithBrief?tr("Compared with the current quiz brief. "):''})}</p><section class="import-inspection" aria-label="${trHtml("Import question preview",{})}"><h3>${trHtml("Question preview",{})}</h3><div id="import-question-preview">${importQuestionView(draft)}</div></section>${destinationFields(destination,'import',true)}`,modalButtons(tr("Import")),async()=>{if(draft.loading)throw new Error(tr("Wait for the question preview to finish loading."));const target=destinationTarget(destination);data=await api.importConfirm(preview.token,target);await navigateTarget(target);toast(tr("Imported."));},true,false,true);
+    showModal(tr("Import"),`<p class="modal-intro">${esc(preview.filename)} · ${plural(preview.report.total,'question')} · ${plural(preview.packs.length,'quiz')}</p><details class="import-file-summary"><summary>${trHtml("File summary ·",{})} <span id="import-flagged-count">${trHtml("{value3} flagged for review",{value3:plural(preview.report.flagged,'question')})}</span></summary><div class="import-preview">${preview.packs.map(p=>`<div><strong>${esc(p.title)}</strong><span>${trHtml("{value1} → {value2} · {value3} questions",{value1:esc(p.course),value2:esc(p.unit),value3:p.count})}</span>${p.sections?.map(section=>`<span class="import-section-count"><bdi>${esc(section.title)}</bdi> · ${plural(section.count,'question')}${section.durationSeconds ? ' · '+esc(sectionDurationLabel(section.durationSeconds/60)) : ''}</span>`).join('')||''}</div>`).join('')}</div><p class="muted">${questionModel.types.map(t=>`${esc(tr(t.label))}: ${preview.report.counts[t.id]}`).join(' · ')}</p></details>${preview.report.warnings.length?`<aside class="import-warnings"><strong>${trHtml("Review before importing",{})}</strong><ul>${preview.report.warnings.map(w=>`<li>${esc(w)}</li>`).join('')}</ul></aside>`:''}<p class="muted">${trHtml("{value7}All questions will be imported. These local checks do not verify factual correctness or source references.",{value7:preview.report.comparedWithBrief?tr("Compared with the current quiz brief. "):''})}</p><section class="import-inspection" aria-label="${trHtml("Import question preview",{})}"><h3>${trHtml("Question preview",{})}</h3><div id="import-question-preview">${importQuestionView(draft)}</div></section>${destinationFields(destination,'import',true)}`,modalButtons(tr("Import")),async()=>{if(draft.loading)throw new Error(tr("Wait for the question preview to finish loading."));const target=destinationTarget(destination);data=await api.importConfirm(preview.token,target);await navigateTarget(target);toast(tr("Imported."));},true,false,true);
     modal.destination=destination;modal.importPreview=draft;
   }catch(error){await api.cancelImport(preview.token).catch(()=>{});throw error;}
 }
@@ -427,6 +525,11 @@ Biology,Cells,Quiz 1,Where is most DNA?,Nucleus,Ribosome,A,Inside the nucleus.</
 function search(){showModal(tr("Search"),`<p class="search-scope" id="search-scope">${trHtml("Find courses, units, quizzes, or question text across your library.",{})}</p><div class="search-input-wrap">${icon('search')}<input id="search-input" type="search" placeholder="${trHtml("Search your library…",{})}" autocomplete="off" aria-label="${trHtml("Search your library",{})}" aria-describedby="search-scope"></div><div id="search-results"></div>`,button(tr("Close"),'closeModal','secondary'),null,true);renderSearch('');}
 function renderSearch(query){query=query.trim().toLowerCase();const courses=data.courses.filter(c=>c.title.toLowerCase().includes(query)),units=data.courses.flatMap(course=>course.units.filter(unit=>unit.title.toLowerCase().includes(query)).map(unit=>({course,unit}))),quizzes=flatten().filter(({course,unit,quiz})=>`${course.title} ${unit.title} ${quiz.title} ${quiz.questions.map(q=>content.plain(q.prompt,q.format)).join(' ')}`.toLowerCase().includes(query));$('#search-results').innerHTML=`${courses.slice(0,50).map(c=>`<button class="search-result" ${act('course',`data-id="${c.id}"`)}>${icon('folder')}<div><strong>${esc(c.title)}</strong><span>${trHtml("Course · {value3}",{value3:plural(stats(c).quizzes,'quiz')})}</span></div>${icon('arrow')}</button>`).join('')}${units.slice(0,50).map(({course,unit})=>`<button class="search-result" ${act('unit',`data-course="${course.id}" data-id="${unit.id}"`)}>${icon('folder')}<div><strong>${esc(unit.title)}</strong><span>${trHtml("Unit · {value3}",{value3:esc(course.title)})}</span></div>${icon('arrow')}</button>`).join('')}${quizzes.slice(0,50).map(({course,unit,quiz})=>`<button class="search-result" ${act('start',`data-id="${quiz.id}"`)}>${icon('book')}<div><strong>${esc(quiz.title)}</strong><span>${trHtml("Quiz · {value3} → {value4}",{value3:esc(course.title),value4:esc(unit.title)})}</span></div>${icon('arrow')}</button>`).join('')}${!courses.length&&!units.length&&!quizzes.length?`<p class="muted search-empty" role="status">${trHtml("No matches. Try a different name or question text.",{})}</p>`:''}${Math.max(courses.length,units.length,quizzes.length)>50?`<p class="muted">${trHtml("Showing up to 50 matches of each type. Refine your search to see more.",{})}</p>`:''}`;}
 document.addEventListener('input',e=>{
+  if(view.page==='compose'&&['composer-search','composer-title','composer-total'].includes(e.target.id)){composerControl(e.target);return;}
+  if(modal?.startOptions&&['examMinutes','sectionMinutes','sectionSeconds'].includes(e.target.name)){
+    readModeControl(e.target);
+    return;
+  }
   if(e.target.matches('input[data-place]')){updateDestination(e.target);return;}
   if(e.target.matches('[data-brief-value],[data-brief-count]'))updateInstructionControl(e.target);
   if(e.target.id==='search-input')renderSearch(e.target.value);
@@ -456,7 +559,8 @@ document.addEventListener('focusin',e=>{
 document.addEventListener('submit',e=>{if(e.target.id==='instructions-form'){e.preventDefault();if(!busy)$('[data-action="saveInstructions"]').click();}});
 document.addEventListener('toggle',e=>{if(e.target.matches('.editor-preview[open]')&&editor)e.target.querySelector('.preview-content').innerHTML=previewQuestion(editor.questions[Number(e.target.dataset.preview)]);},true);
 document.addEventListener('change',async e=>{
-  if(e.target.id==='study-report-scope'&&modal?.studyReport){const info=modal.studyReport;$('#study-report-count').textContent=tr("{value0} will be included, across all result pages.",{value0:plural(e.target.value==='focus'?info.focus:info.total,'question')});return;}
+  if(view.page==='compose'&&composerControl(e.target))return;
+  if(e.target.id==='study-report-scope'&&modal?.studyReport){const info=modal.studyReport;$('#study-report-count').textContent=reportIncluded(e.target.value,info);return;}
   if(['import-pack','import-review-filter','import-question-number'].includes(e.target.id)){
     const draft=modal?.importPreview;if(!draft||draft.loading)return;
     if(e.target.id==='import-pack'){const packIndex=Number(e.target.value),indices=draft.onlyIssues?draft.report.reviewIndices[packIndex]:[0];await loadImportQuestion(draft,packIndex,indices[0]??null);}
@@ -467,8 +571,10 @@ document.addEventListener('change',async e=>{
   if(e.target.id==='automatic-updates'){const enabled=e.target.checked;e.target.disabled=true;try{receiveUpdates(await api.setUpdateAutomatic(enabled));}catch(error){receiveUpdates(await api.getUpdates());toast(error.message);}return;}
   if(e.target.id==='editor-page'&&editor&&!busy){editor.page=Number(e.target.value);renderEditor(true);return;}
   if(e.target.id==='review-page'&&!busy){view.reviewPage=Number(e.target.value);render();$('#main').scrollTop=0;return;}
+  if(readModeControl(e.target))return;
+  if(e.target.name==='retryScope'&&startDraft?.groups){updateRetrySelection(e.target);return;}
   if(e.target.id==='start-preset'){const preset=[...practice.builtins,...(data.practicePresets||[])].find(p=>p.id===e.target.value);if(preset){startDraft.profileId=preset.id;startDraft.options={...practice.defaults,...preset.options};startDraft.shuffle=preset.shuffle;renderStart();}else{readStart();startDraft.profileId='custom';const remove=$('[data-action=deletePreset]');if(remove)remove.hidden=true;}return;}
-  if(startDraft&&e.target.matches('[data-practice],select[name=feedback]')){readStart();startDraft.profileId='custom';$('#start-preset').value='custom';const remove=$('[data-action=deletePreset]');if(remove)remove.hidden=true;$('.start-note').textContent=tr("{value0} Timers record even when hidden.",{value0:startDraft.options.feedback==='instant'?tr("Answers lock on feedback. For multiple answers, use Next."):tr("Answers stay editable until you finish.")});}
+  if(startDraft&&e.target.matches('[data-practice],select[name=feedback]')){readStart();startDraft.profileId='custom';$('#start-preset').value='custom';const remove=$('[data-action=deletePreset]');if(remove)remove.hidden=true;$('.start-note').textContent=startFeedbackNote(startDraft);$('#start-summary-details').textContent=startSummaryDetails(startDraft);}
   if(e.target.matches('[data-brief-mode],[data-brief-type]'))updateInstructionControl(e.target);
   if(e.target.dataset.editor==='type'&&editor){
     const q=editor.questions[Number(e.target.dataset.index)];changeEditorResponseType(q,questionModel.typeOf({type:e.target.value}));
@@ -477,7 +583,7 @@ document.addEventListener('change',async e=>{
   if(e.target.dataset.editor==='correctAnswers'&&editor){const q=editor.questions[Number(e.target.dataset.index)];q.correctAnswers=questionModel.toggleAnswer(q,q.correctAnswers,Number(e.target.dataset.option));scheduleDraft();return;}
   if(e.target.dataset.editor==='format'&&editor){const i=Number(e.target.dataset.index);editor.questions[i].format=e.target.value;scheduleDraft();renderEditor();setTimeout(()=>$(`[data-editor="format"][data-index="${i}"]`)?.focus({preventScroll:true}),0);}
   if(e.target.matches('select[data-place]')){updateDestination(e.target);return;}
-  if(e.target.id==='question-jump'&&!busy){busy=true;const locks=[...document.querySelectorAll('[data-response-context]')].filter(control=>!control.disabled);locks.forEach(control=>control.disabled=true);try{await change({type:'position',position:Number(e.target.value)});render();}catch(error){toast(error.message);}finally{for(const control of locks)if(control.isConnected)control.disabled=false;busy=false;}}
+  if(e.target.id==='question-jump')await jumpToQuestion(Number(e.target.value),e.target);
 });
 document.addEventListener('click',async e=>{
   const w=e.target.closest('[data-window]');if(w){await api.window(w.dataset.window);return;}
@@ -505,7 +611,7 @@ document.addEventListener('click',async e=>{
       case 'undoWrittenReview':if(modal?.writtenReviewSource)await applyWrittenReview(modal.writtenReviewSource,false,false);break;
       case 'copyQuestion':await copyQuestionFrom(b);break;
       case 'toggleNavigation':toggleNavigation();break;
-      case 'filterReview':{const filter=b.dataset.filter;view.incorrectOnly=filter==='incorrect';view.reviewPage=0;render();$(`[data-action="filterReview"][data-filter="${filter}"]`)?.focus();break;}
+      case 'filterReview':{const filter=b.dataset.filter;view.reviewFilter=filter;view.reviewPage=0;render();$(`[data-action="filterReview"][data-filter="${filter}"]`)?.focus();break;}
       case 'editorJump':{const section=$('.editor-question[data-question-index="'+Number(b.dataset.index)+'"]');section?.scrollIntoView({block:'start'});section?.querySelector('[data-editor="prompt"]')?.focus({preventScroll:true});break;}
       case 'previousImportQuestion':case 'nextImportQuestion':{const draft=modal?.importPreview;if(!draft||draft.loading)break;const indices=importIndices(draft),position=indices.indexOf(draft.questionIndex)+(a==='nextImportQuestion'?1:-1);if(position>=0&&position<indices.length)await loadImportQuestion(draft,draft.packIndex,indices[position]);break;}
       case 'relatedImportQuestion':{const draft=modal?.importPreview;if(draft&&!draft.loading){draft.onlyIssues=false;await loadImportQuestion(draft,Number(b.dataset.pack),Number(b.dataset.index));}break;}
@@ -544,7 +650,7 @@ document.addEventListener('click',async e=>{
       case 'manageHistory':openHistoryManager(true);break;
       case 'backToHistorySelection':openHistoryManager();break;
       case 'historyManagePage':historyManager.page=Number(b.dataset.page);refreshHistoryManager();break;
-      case 'historySelectMatches':{const matches=historyManagerEntries().filter(e=>e.attempt.id!==data.activeSession?.sourceAttemptId);historyManager.selected=new Set(matches.slice(0,10000).map(e=>e.attempt.id));refreshHistoryManager();if(matches.length>10000)toast(tr("Selected the first 10,000 matching sessions."));break;}
+      case 'historySelectMatches':{const matches=historyManagerEntries().filter(e=>!unfinishedAttempts().some(s=>s.sourceAttemptId===e.attempt.id));historyManager.selected=new Set(matches.slice(0,10000).map(e=>e.attempt.id));refreshHistoryManager();if(matches.length>10000)toast(tr("Selected the first 10,000 matching sessions."));break;}
       case 'historyClearSelection':historyManager.selected.clear();refreshHistoryManager();break;
       case 'exportHistorySelection':if(await api.exportHistory([...historyManager.selected]))toast(tr("History summaries exported."));break;
       case 'previewHistoryRemoval':await previewHistoryRemoval();break;
@@ -565,10 +671,21 @@ document.addEventListener('click',async e=>{
       case 'pinCourse':case 'orderCourse':case 'pinCollection':case 'orderCollection':await organizeAction(a,b);break;
       case 'collectionHome':libraryScope={kind:'collection',id:b.dataset.collection};await navigate('library');break;
       case 'historyClear':setHistoryFilter('clear');break;
-      case 'historyTab':if(['overview','sessions','quizzes'].includes(b.dataset.tab)){historyState.tab=b.dataset.tab;render();persistHistoryView();}break;
+      case 'historyTab':if(Object.hasOwn(window.QuiznetHistory.tabs,b.dataset.tab)){historyState.tab=b.dataset.tab;render();$('.history-tabs [aria-pressed="true"]')?.focus({preventScroll:true});persistHistoryView();}break;
+      case 'historyMistakeRetry':loadRepeatedMistakes();break;
+      case 'historyMistakePage':historyState.mistakePage=Number(b.dataset.page);render();break;
+      case 'historyMistakeResult':{
+        const index=Number(b.dataset.index);
+        view={page:'result',attemptId:b.dataset.id,reviewPage:Math.floor(index/REVIEW_PAGE_SIZE)};
+        render();
+        const question=$(`[data-result-question="${index}"]`);
+        question?.focus({preventScroll:true});
+        question?.scrollIntoView({block:'start'});
+        break;
+      }
       case 'historyPage':case 'historyQuizPage':case 'historyCoursePage':{const key=a==='historyPage'?'page':a==='historyQuizPage'?'quizPage':'coursePage';historyState[key]=Math.max(0,Number(b.dataset.page)||0);render();break;}
-      case 'historyCourse':historyState.filter={...(view.page==='history'?historyState.filter:window.QuiznetHistory.defaults()),courseId:b.dataset.course,unitId:'',quizId:'',focus:'',unlinked:false};historyState.page=historyState.quizPage=historyState.coursePage=0;await navigate('history');persistHistoryView();break;
-      case 'historyFocus':historyState.filter={...historyState.filter,focus:b.dataset.focus,courseId:'',unitId:'',quizId:'',unlinked:false};historyState.page=historyState.quizPage=historyState.coursePage=0;render();persistHistoryView();break;
+      case 'historyCourse':historyState.filter={...(view.page==='history'?historyState.filter:window.QuiznetHistory.defaults()),courseId:b.dataset.course,unitId:'',quizId:'',focus:'',unlinked:false};historyState.page=historyState.quizPage=historyState.coursePage=historyState.mistakePage=0;await navigate('history');persistHistoryView();break;
+      case 'historyFocus':historyState.filter={...historyState.filter,focus:b.dataset.focus,courseId:'',unitId:'',quizId:'',unlinked:false};historyState.page=historyState.quizPage=historyState.coursePage=historyState.mistakePage=0;render();persistHistoryView();break;
       case 'home':libraryScope={kind:'all',id:''};await navigate('library');break;case 'course':await navigate('library',b.dataset.id);break;case 'unit':await navigate('library',b.dataset.course,b.dataset.id);break;
       case 'instructions':await prepareInstructions(view.page==='library'?view.courseId:null,view.page==='library'?view.unitId:null);break;case 'history':await navigate('history');break;case 'explore':await navigate('explore');break;case 'settings':await navigate('settings');break;case 'help':help();break;case 'search':search();break;
       case 'closeModal':closeModal();break;
@@ -582,18 +699,42 @@ document.addEventListener('click',async e=>{
       case 'moveQuiz':moveQuiz(b.dataset.id);break;
       case 'rename':case 'delete':manage(a,b);break;
       case 'libraryMenu':showMenu(b,[[tr("Organize courses…"),'organizeCourses'],[tr("Manage collections…"),'manageCollections']]);break;case 'attemptMenu':attemptMenu(b);break;case 'courseMenu':itemMenu(b,'course');break;case 'unitMenu':itemMenu(b,'unit');break;case 'quizMenu':itemMenu(b,'quiz');break;
+      case 'compose':await openComposer();updateComposerStatus();break;
+      case 'composerRemove':rememberComposerOpen();composerDraft.sources.splice(Number(b.dataset.index),1);render();updateComposerStatus();break;
+      case 'composerDistribute':distributeComposerTotal();break;
+      case 'composerReview':reviewComposer();break;
+      case 'savedAttempts':savedAttempts();break;
+      case 'resumeSession':await change({type:'resumeSession',id:b.dataset.id});await navigate('quiz');break;
+      case 'discardSession':{
+        const id=b.dataset.id;
+        showModal(tr("Discard attempt?"),`<p>${trHtml("Discard the saved answers for this attempt?",{})}</p>`,modalButtons(tr("Discard attempt")),async()=>{
+          await change({type:'discardSession',id});
+          await navigate('home');
+          savedAttempts();
+        });
+        break;
+      }
+      case 'startRetry':await startQuiz(null,false,b.dataset.id,true);break;
+      case 'quizNote':openQuizNote();break;
+      case 'toggleQuizMode':toggleQuizMode(b);break;
+      case 'startCourseMixed':await startQuiz(null,false,null,false,{courseId:b.dataset.course,unitId:b.dataset.unit});break;
+      case 'rateConfidence':{const s=data.activeSession;await changeQuiz({type:'confidence',questionId:s.questionIds[s.position],value:b.dataset.value},b);break;}
+      case 'nextSection':confirmSectionEnd();break;
+      case 'beginSection':await changeQuiz({type:'beginSection',sectionIndex:Number(b.dataset.section)},b);break;
+      case 'submitExam':confirmExamSubmission();break;
+      case 'removeQuizNote':await saveQuizNote('');break;
       case 'startMissed':await startQuiz(null,false,b.dataset.id);break;case 'start':await startQuiz(b.dataset.id);break;case 'shuffleStart':await startQuiz(b.dataset.id,true);break;case 'resume':await change({type:'resume'});await navigate('quiz');break;
-      case 'pause':{const f=find(data.activeSession?.quizId);await navigate('library',f?.course.id,f?.unit.id);break;}
-      case 'answer':{const s=data.activeSession,q=sessionQuiz().questions.find(q=>q.id===b.dataset.question);await change({type:'answer',questionId:q.id,answer:questionModel.toggleAnswer(q,s.answers[q.id],Number(b.dataset.index))});render();$(`[data-action="answer"][data-index="${b.dataset.index}"]`)?.focus();break;}
+      case 'pause':{const s=data.activeSession,f=find(s?.quizId);await navigate('library',f?.course.id||courseBy(s?.mixed?.courseId)?.id,f?.unit.id);break;}
+      case 'answer':{const s=data.activeSession,q=sessionQuiz().questions.find(q=>q.id===b.dataset.question);await changeQuiz({type:'answer',questionId:q.id,answer:questionModel.toggleAnswer(q,s.answers[q.id],Number(b.dataset.index))},b);break;}
       case 'navigationHelp':navigationHelp();break;
-      case 'advance':if(!await revealCurrent()){await change({type:'position',position:Number(b.dataset.index)});render();}break;
-      case 'flagQuestion':await change({type:'flag',questionId:data.activeSession.questionIds[data.activeSession.position]});render();break;
-      case 'reviewFlags':{const s=data.activeSession,flags=s.flaggedQuestionIds||[],next=flags.find(id=>s.questionIds.indexOf(id)>s.position)||flags[0];if(next){closeModal();await change({type:'position',position:s.questionIds.indexOf(next)});render();}break;}
+      case 'advance':if(!await revealCurrent()){await changeQuiz({type:'position',position:Number(b.dataset.index)},b);}break;
+      case 'flagQuestion':await changeQuiz({type:'flag',questionId:data.activeSession.questionIds[data.activeSession.position]},b);break;
+      case 'reviewFlags':{const s=data.activeSession,flags=sectionFlags(s),next=flags.find(id=>s.questionIds.indexOf(id)>s.position)||flags[0];if(next){closeModal();await changeQuiz({type:'position',position:s.questionIds.indexOf(next)},b);}break;}
       case 'showPresetSave':$('.preset-save').hidden=false;$('#preset-name').disabled=false;$('#preset-name').focus();break;
       case 'savePreset':{readStart();const name=$('#preset-name').value;await change({type:'savePreset',name,practice:startDraft.options,shuffle:startDraft.shuffle});startDraft.profileId=data.practicePresets.find(p=>p.name.toLowerCase()===name.trim().toLowerCase()).id;renderStart();toast(tr("Preset saved."));break;}
       case 'deletePreset':{readStart();await change({type:'deletePreset',id:startDraft.profileId});startDraft.profileId='custom';renderStart();break;}
-      case 'position':await change({type:'position',position:Number(b.dataset.index)});render();break;
-      case 'finish':{if(await revealCurrent())break;const s=data.activeSession,quiz=sessionQuiz(),missing=s.questionIds.findIndex(id=>!questionModel.validAnswer(quiz.questions.find(q=>q.id===id),s.answers[id])||(s.practice?.feedback==='instant'&&!s.checkedQuestionIds.includes(id)));if(missing>=0){await change({type:'position',position:missing});render();toast(s.practice?.feedback==='instant'?tr("Answer every question and use Next to view feedback."):tr("Answer every question."));}else if(s.flaggedQuestionIds?.length){showModal(tr("Flagged questions"),`<p>${trHtml("{value0} flagged for review.",{value0:plural(s.flaggedQuestionIds.length,'question')})}</p>`,`${button(tr("Review flags"),'reviewFlags','secondary')}${submit(tr("Finish quiz"))}`,completeQuiz);}else await completeQuiz();break;}
+      case 'position':await changeQuiz({type:'position',position:Number(b.dataset.index)},b);break;
+      case 'finish':{if(data.activeSession.exam){confirmExamSubmission();break;}if(await revealCurrent())break;const s=data.activeSession,quiz=sessionQuiz(),missing=s.questionIds.findIndex(id=>!questionModel.validAnswer(quiz.questions.find(q=>q.id===id),s.answers[id])||(s.practice?.feedback==='instant'&&!s.checkedQuestionIds.includes(id)));if(missing>=0){await changeQuiz({type:'position',position:missing},b);toast(s.practice?.feedback==='instant'?tr("Answer every question and use Next to view feedback."):tr("Answer every question."));}else if(s.flaggedQuestionIds?.length){showModal(tr("Flagged questions"),`<p>${trHtml("{value0} flagged for review.",{value0:plural(s.flaggedQuestionIds.length,'question')})}</p>`,`${button(tr("Review flags"),'reviewFlags','secondary')}${submit(tr("Finish quiz"))}`,completeQuiz);}else await completeQuiz();break;}
       case 'discard':showModal(tr("Discard attempt?"),`<p>${trHtml("Your saved answers for",{})} <strong>${esc(sessionQuiz()?.title)}</strong> ${trHtml("will be discarded. The quiz stays in your library.",{})}</p>`,`${button(tr("Cancel"),'closeModal','secondary')}${submit(tr("Discard attempt"),'danger')}`,async()=>{await change({type:'discard'});await navigate('library');});break;
       case 'result':view={page:'result',attemptId:b.dataset.id};render();break;
       case 'studyReport':await studyReportDialog(b.dataset.id);break;
@@ -625,10 +766,22 @@ document.addEventListener('click',async e=>{
       case 'removeOption':{const q=editor.questions[Number(b.dataset.index)],j=Number(b.dataset.option);if(q.options.length<=questionModel.typeOf(q).minOptions)break;q.options.splice(j,1);if(questionModel.typeOf(q).selection==='multiple')q.correctAnswers=q.correctAnswers.filter(index=>index!==j).map(index=>index>j?index-1:index);else if(q.correctAnswer===j)q.correctAnswer=0;else if(q.correctAnswer>j)q.correctAnswer--;renderEditor();break;}
     }
     if(editor&&['addQuestion','removeQuestion','addCode','removeCode','addImage','removeImage','addOption','removeOption','addAcceptedAnswer','removeAcceptedAnswer','addMatchingPair','removeMatchingPair'].includes(a))scheduleDraft();
-  }catch(error){toast(error.message);}finally{for(const control of responseLocks)if(control.isConnected)control.disabled=false;busy=false;setTimeout(maybeShowUpdate,0);}
+  }catch(error){toast(error.message);}finally{unlockResponseControls(responseLocks);busy=false;setTimeout(maybeShowUpdate,0);}
 });
+async function jumpToQuestion(position,trigger){
+  const session=data.activeSession;
+  if(busy||!session||session.exam?.waiting)return;
+  const {start,end}=quizRange(session);
+  if(!Number.isInteger(position)||position<start||position>=end)return;
+  busy=true;
+  const locks=[...document.querySelectorAll('[data-response-context]')].filter(control=>!control.disabled);
+  locks.forEach(control=>control.disabled=true);
+  try{await changeQuiz({type:'position',position},trigger);}
+  catch(error){const jump=$('#question-jump');if(jump)jump.value=String(data.activeSession.position);toast(error.message);}
+  finally{unlockResponseControls(locks);busy=false;}
+}
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey&&(e.code==='KeyK'||e.key.toLowerCase()==='k')){e.preventDefault();if(!busy&&!modal)search();return;}
+  if(e.ctrlKey&&(e.code==='KeyK'||e.key.toLowerCase()==='k')){e.preventDefault();if(!busy&&!modal&&view.page!=='quiz')search();return;}
   if(menu){
     if(e.key==='Escape'){const trigger=menu.trigger;closeMenu();trigger?.focus();e.preventDefault();return;}
     const items=[...document.querySelectorAll('.popover-menu button')],index=items.indexOf(document.activeElement);
@@ -637,12 +790,15 @@ document.addEventListener('keydown',e=>{
   }
   if(modal){
     if(e.key==='Escape'&&!busy)closeModal();
-    if(e.key==='Tab'){const items=[...document.querySelectorAll('.modal button, .modal input, .modal textarea, .modal select, .modal a[href], .modal [tabindex]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.offsetParent!==null);const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||!items.includes(document.activeElement))){last?.focus();e.preventDefault();}else if(!e.shiftKey&&(document.activeElement===last||!items.includes(document.activeElement))){first?.focus();e.preventDefault();}}return;
+    if(e.key==='Tab'){const items=[...document.querySelectorAll('.modal button, .modal input, .modal textarea, .modal select, .modal a[href], .modal summary, .modal [tabindex]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.offsetParent!==null);const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||!items.includes(document.activeElement))){last?.focus();e.preventDefault();}else if(!e.shiftKey&&(document.activeElement===last||!items.includes(document.activeElement))){first?.focus();e.preventDefault();}}return;
   }
-  if(view.page==='quiz'&&!busy&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){
+  if(view.page==='quiz'&&data.activeSession&&!data.activeSession.exam?.waiting&&!busy&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)){
     if(i18n.digit(e.key)){const b=document.querySelectorAll('[data-action="answer"]')[i18n.digit(e.key)-1];if(b){e.preventDefault();b.click();}}
-    if(['ArrowRight','ArrowLeft'].includes(e.key)){const position=data.activeSession.position+(e.key===(i18n.direction()==='rtl'?'ArrowLeft':'ArrowRight')?1:-1);if(position>=0&&position<data.activeSession.questionIds.length){e.preventDefault();const selector=$('#question-jump');selector.value=String(position);selector.dispatchEvent(new Event('change',{bubbles:true}));}}
+    if(['ArrowRight','ArrowLeft'].includes(e.key)){
+      const forward=e.key===(i18n.direction()==='rtl'?'ArrowLeft':'ArrowRight');
+      e.preventDefault();jumpToQuestion(data.activeSession.position+(forward?1:-1),e.target);
+    }
   }
 });
-api.get().then(async result=>{data=result.library;meta=result.meta;updateState=meta.updates;let languageNotice='';try{await loadLanguage(meta.display.language||'en');}catch{languageNotice='The language file could not be loaded. English is in use; your preferences are preserved.';}receiveDisplayPreferences(meta.display,true);render();if(languageNotice||meta.notice)toast(languageNotice||meta.notice);}).catch(error=>{$('#main').innerHTML=`<div class="empty-state"><h1>${trHtml("We couldn’t open your library.",{})}</h1><p>${esc(error.message)}</p></div>`;});
+api.get().then(async result=>{data=result.library;meta=result.meta;updateState=meta.updates;let languageNotice='';try{await loadLanguage(meta.display.language||'en');}catch{languageNotice='The language file could not be loaded. English is in use; your preferences are preserved.';}receiveDisplayPreferences(meta.display,true);if(meta.expiredExamOnLaunch)showQuizResult(meta.expiredExamOnLaunch);else render();if(languageNotice||meta.notice)toast(languageNotice||meta.notice);}).catch(error=>{$('#main').innerHTML=`<div class="empty-state"><h1>${trHtml("We couldn’t open your library.",{})}</h1><p>${esc(error.message)}</p></div>`;});
 

@@ -22,7 +22,7 @@ function questionClipboard(q){
   }
   return {text:pieces.join('\n\n'),hasImages};
 }
-function copyQuestionButton(attrs='',q){return `<div class="question-actions">${button(tr('Copy question'),'copyQuestion','text',attrs)}${q?savedQuestionButton(attrs,q):''}${studyAidButton(attrs,q)}</div>`;}
+function copyQuestionButton(attrs='',q,extra=''){return `<div class="question-actions">${button(tr('Copy question'),'copyQuestion','text',attrs)}${q?savedQuestionButton(attrs,q):''}${studyAidButton(attrs,q)}${extra}</div>`;}
 function questionFromButton(button){
   const source=button.dataset.copySource;let q;
   if(source==='quiz'){const s=data.activeSession;q=sessionQuiz()?.questions.find(q=>q.id===s?.questionIds[s.position]);}

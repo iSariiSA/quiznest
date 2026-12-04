@@ -6,9 +6,9 @@ async function seed(items=source){const d=core.emptyLibrary();core.importPacks(d
 async function launch(){const env={...process.env,QUIZNET_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE;app=await electron.launch({executablePath:process.env.QUIZNET_ELECTRON_PATH||undefined,args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();page.on('pageerror',error=>errors.push(error.message));await expect(page.locator('#sidebar .brand')).toBeVisible();await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({width:1360,height:900}));}
 async function restart(){await app.close();app=null;await launch();}
 async function jumpWithStalledPosition(position){
- await app.evaluate(({ipcMain})=>{globalThis.__responsePositionOriginal=ipcMain._invokeHandlers.get('quiznet:change');ipcMain.removeHandler('quiznet:change');ipcMain.handle('quiznet:change',async(event,action)=>{if(action.type==='position')await new Promise(resolve=>globalThis.__releaseResponsePosition=resolve);return globalThis.__responsePositionOriginal(event,action);});});
+ await app.evaluate(({ipcMain})=>{globalThis.__responsePositionOriginal=ipcMain._invokeHandlers.get('quiznet:changeQuiz');ipcMain.removeHandler('quiznet:changeQuiz');ipcMain.handle('quiznet:changeQuiz',async(event,action)=>{if(action.type==='position')await new Promise(resolve=>globalThis.__releaseResponsePosition=resolve);return globalThis.__responsePositionOriginal(event,action);});});
  try{await page.locator('#question-jump').selectOption(String(position));await expect.poll(()=>app.evaluate(()=>typeof globalThis.__releaseResponsePosition)).toBe('function');await expect(control('quiz','written')).toBeDisabled();}
- finally{await app.evaluate(({ipcMain})=>{globalThis.__releaseResponsePosition?.();const original=globalThis.__responsePositionOriginal;ipcMain.removeHandler('quiznet:change');ipcMain.handle('quiznet:change',original);});}
+ finally{await app.evaluate(({ipcMain})=>{globalThis.__releaseResponsePosition?.();const original=globalThis.__responsePositionOriginal;ipcMain.removeHandler('quiznet:changeQuiz');ipcMain.handle('quiznet:changeQuiz',original);});}
 }
 const library=()=>page.evaluate(async()=>(await window.quiznet.get()).library);
 async function openCourse(){await page.locator('#sidebar [data-action=home]').click();await page.locator('.course-row .row-link').first().click();}

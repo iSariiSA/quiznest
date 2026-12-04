@@ -1,22 +1,22 @@
-const {command}=require('./ui-actions.cjs');
+const {command,isolateClipboard}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const os=require('node:os');
 const core=require('../src/core.cjs');
-let app,page,directory,clipboardText;
+let app,page,directory;
 test.beforeAll(async()=>{
   directory=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-instructions-'));
   const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;
   app=await electron.launch({executablePath:process.env.QUIZNET_ELECTRON_PATH||undefined,args:[path.resolve(__dirname,'..')],env});
   page=await app.firstWindow();await expect(page.locator('.brand')).toBeVisible();await page.getByRole('button',{name:'Library',exact:true}).click();
-  clipboardText=await app.evaluate(({clipboard})=>clipboard.readText());
+  await isolateClipboard(app);
 });
-test.afterAll(async()=>{if(app){await app.evaluate(({clipboard},value)=>clipboard.writeText(value),clipboardText||'');await app.close();}await fs.rm(directory,{recursive:true,force:true});});
+test.afterAll(async()=>{await app?.close();await fs.rm(directory,{recursive:true,force:true});});
 
 test('prepare, validate, preview, copy and save instructions; import the complete generated quiz offline',async()=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  const libraryFile=path.join(directory,'data/library.json'),before=await fs.readFile(libraryFile,'utf8');
+  const libraryFile=path.join(directory,'data/library.sqlite'),before=await fs.readFile(libraryFile,'hex');
   await command(page,'Prepare a quiz…');
   await expect(page.getByRole('heading',{name:'Prepare a quiz',exact:true})).toBeVisible();
   await expect(page.locator('.instruction-advanced')).not.toHaveAttribute('open');
@@ -54,7 +54,7 @@ test('prepare, validate, preview, copy and save instructions; import the complet
   await page.getByRole('button',{name:'Save Markdown',exact:true}).click();await expect(page.getByRole('heading',{name:'Prepare a quiz',exact:true})).toBeVisible();
   // Main-process validation also rejects callers bypassing the form.
   expect(await page.evaluate(async()=>{try{await window.quiznet.instructions('copy',{});return 'unexpected';}catch(error){return error.message;}})).toContain('valid preference');
-  expect(await fs.readFile(libraryFile,'utf8')).toBe(before);
+  expect(await fs.readFile(libraryFile,'hex')).toBe(before);
   await page.getByRole('button',{name:'Library',exact:true}).first().click();await command(page,'Prepare a quiz…');
   await expect(page.getByLabel('Quiz language value',{exact:true})).toHaveValue('العربية');
   // Hiding a custom mix must disable its required controls, including after navigation.

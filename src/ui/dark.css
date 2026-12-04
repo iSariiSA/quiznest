@@ -249,6 +249,7 @@ kbd { font: 11px 'Segoe UI', sans-serif; border: 1px solid #47515e; padding: 2px
 .quiz-progress-label { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); min-height: 27px; gap: 12px; }
 .quiz-progress-label .btn { font-size: 11px; }
 .navigation-tools { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.navigation-tools [hidden] { display: none; }
 .navigation-tools .icon-button { width: 27px; height: 27px; padding: 5px; }
 .quiz-progress { height: 3px; border-radius: 2px; background: #303a45; overflow: hidden; margin: 8px 0 13px; }
 .quiz-progress > span { display: block; height: 100%; background: #80b7da; }

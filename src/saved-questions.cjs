@@ -2,6 +2,7 @@ const {createHash,randomUUID}=require('node:crypto');
 const questions=require('./ui/question-types.js');
 const {signature}=require('./ui/question-identity.js');
 const practice=require('./ui/practice.js');
+const modes=require('./ui/quiz-modes.js');
 const daily=require('./ui/daily-review.js');
 const notebook=require('./mistake-notebook.cjs');
 const MAX_ITEMS=20000,MAX_BYTES=64*1024*1024,MAX_PRACTICE=100,PAGE_SIZE=20;
@@ -28,7 +29,7 @@ function sourceIndex(data,items){
     const place={courseId:c.id,unitId:u.id,quizId:q.id,courseTitle:c.title,unitTitle:u.title,quizTitle:q.title};byQuiz.set(q.id,place);
     for(const question of q.questions)add(question,place);
   }
-  for(const a of data.attempts){const place=byQuiz.get(a.quizId);if(place)for(const q of a.questions)add(q,place);}
+  for(const a of data.attempts)a.questions.forEach((q,index)=>{const place=byQuiz.get(modes.origin(a,index));if(place)add(q,place);});
   for(const item of items)if(item.origin){const place=byQuiz.get(item.origin.quizId)||item.origin;links.get(item.key).set(place.quizId,place);}
   return links;
 }
@@ -44,10 +45,10 @@ function sourceQuestion(data,source){
   if(!source||typeof source!=='object'||Array.isArray(source))throw new Error('Open this question again before saving it.');
   if(source.source==='quiz'){
     const s=data.activeSession,quiz=s&&practice.sessionQuiz(data,s);
-    if(s&&s.questionIds[s.position]===source.questionId){q=quiz?.questions.find(q=>q.id===source.questionId);if(q)q=studyAids.capture(q,quiz);title=quiz?.title;quizId=s.quizId;}
+    if(s&&s.questionIds[s.position]===source.questionId){q=quiz?.questions.find(q=>q.id===source.questionId);if(q)q=studyAids.capture(q,quiz);title=quiz?.title;quizId=modes.origin(s,s.position);}
   }else if(source.source==='result'){
     const attempt=data.attempts.find(a=>a.id===source.attemptId);
-    if(attempt&&Number.isInteger(source.questionIndex)&&source.questionIndex>=0){q=attempt.questions[source.questionIndex];if(q)q=studyAids.capture(q,attempt);title=attempt.title;quizId=attempt.quizId;}
+    if(attempt&&Number.isInteger(source.questionIndex)&&source.questionIndex>=0){q=attempt.questions[source.questionIndex];if(q)q=studyAids.capture(q,attempt);title=attempt.title;quizId=modes.origin(attempt,source.questionIndex);}
   }else if(source.source==='daily'){
     const s=data.dailyReview?.active,item=daily.current(data);
     if(s&&s.token===source.token&&item?.question.id===source.questionId){q=studyAids.capture(item.question,item.quiz);title=item.quiz.title;quizId=item.quiz.id;}

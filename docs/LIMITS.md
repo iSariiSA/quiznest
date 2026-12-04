@@ -41,7 +41,7 @@ A separate recovery-history check used 10,000 questions and six completed attemp
 
 An intentionally demanding backend test retained 20 full-library responses at once and reached roughly 1.3 GiB of process memory. The normal interface waits for each save, but very large libraries still require much more RAM than their file size. Larger capacities, long-running memory behavior, and all low-memory computers have not been certified. A different storage design should be discussed before promising libraries of hundreds of megabytes.
 
-Allow approximately two extra library sizes of free disk space while saving, beyond the existing library and rolling backup, plus space for a new history snapshot before old snapshots are pruned. New data and backup copies are completed in temporary files before replacement. Draft replacement also needs its own temporary file. A restore preserves a separate pre-restore copy; those legacy copies accumulate until the owner manages them. Local backup history does not protect against losing the whole drive.
+Allow disk space for the SQLite transaction journal, a staged database during migration, and new JSON recovery copies before older ones are replaced or pruned. Draft replacement also needs a temporary file. A restore preserves a separate pre-restore copy. External backups protect against loss of the local drive.
 
 ## Failure behavior
 
@@ -52,7 +52,7 @@ Allow approximately two extra library sizes of free disk space while saving, bey
 - Failed background timing checkpoints are reported, with at most one checkpoint pending at a time.
 - A crashed display can reopen using saved library data and paused quiz progress. An edited quiz can be recovered from its last acknowledged on-device draft save, including incomplete questions, attachments, and destination names. A hard process stop can lose edits made after that acknowledgement. Closing the editor keeps its draft; Cancel explicitly discards it.
 - Unexpected process termination or power loss can lose unacknowledged changes and timing since the last successful checkpoint. A checkpoint is attempted every 15 seconds; slow or failing storage can delay it.
-- Automatic startup recovery uses the last valid rolling backup if the primary file is missing or damaged. If both copies are unreadable, their files are preserved; a valid history snapshot or external backup must be restored manually before reopening. History is not silently selected or merged. Recovery cannot reconstruct material that was never saved.
-- Check library validates the structure, references, and attempts in the current file and rolling backup without repairing or rewriting them. It does not test drive hardware or certify question correctness. Import warnings detect exact content repeats, missing explanations, and current-brief count/type mismatches; near-duplicates and factual errors still require human review.
+- If an existing database is missing or damaged, the startup backup chooser accepts a valid recovery copy, history snapshot, or exported JSON backup. The original database files are preserved during recovery.
+- Check library verifies SQLite integrity and validates the structure, references, and attempts in the database and recovery copy. Import warnings detect exact content repeats, missing explanations, and current-brief count/type mismatches. Review near-duplicates and factual accuracy separately.
 
 Study data remains local and studying works offline. Installer updates retain the installed application identity, Desktop shortcut, and data directory.

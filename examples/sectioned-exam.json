@@ -1,0 +1,22 @@
+{
+  "course": "Science",
+  "unit": "Practice exams",
+  "title": "Practice with timed sections",
+  "sections": [
+    {
+      "title": "Mathematics",
+      "durationSeconds": 360,
+      "questions": [
+        { "prompt": "Which number is prime?", "options": ["9", "11", "15"], "correctAnswer": 1 },
+        { "prompt": "What is the area of a rectangle with sides of 3 cm and 5 cm?", "options": ["8 square cm", "15 square cm", "16 square cm"], "correctAnswer": 1 }
+      ]
+    },
+    {
+      "title": "Physics",
+      "durationSeconds": 825,
+      "questions": [
+        { "prompt": "Which instrument measures electric current?", "options": ["Ammeter", "Voltmeter"], "correctAnswer": 0 }
+      ]
+    }
+  ]
+}

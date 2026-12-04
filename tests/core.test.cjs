@@ -39,6 +39,75 @@ test('moving quizzes preserves IDs, history, flags and unfinished answers across
   }finally{assert.ok(path.resolve(directory).startsWith(path.resolve(os.tmpdir())+path.sep)&&path.basename(directory).startsWith('quiznet-move-'));await fs.rm(directory,{recursive:true,force:true});}
 });
 
+test('sectioned JSON round-trips ordered groups, reference positions, and mixed file shapes',()=>{
+  const source={
+    title:'Number skills',
+    reference:{title:'Facts',content:'Read the given values.',scope:'selected',questions:[2]},
+    sections:[
+      {title:'Foundations',questions:[q,{...q,prompt:'Pick an odd number.'}]},
+      {title:'Applications',questions:[{type:'written-answer',prompt:'What is 3 + 7?',acceptedAnswers:['10']}]}
+    ]
+  };
+  const flat={title:'Legacy',questions:[q]};
+  const packs=core.parseImport(JSON.stringify({quizzes:[source,flat]}));
+  const data=core.emptyLibrary();
+  core.importPacks(data,packs);
+  const course=data.courses[0],unit=course.units[0],quiz=unit.quizzes[0];
+  const expected=[{title:'Foundations',count:2},{title:'Applications',count:1}];
+  assert.deepEqual(quiz.sections,expected);
+  assert.deepEqual(quiz.questions.map(item=>item.prompt),[q.prompt,'Pick an odd number.','What is 3 + 7?']);
+  assert.deepEqual(core.validateLibrary(JSON.parse(JSON.stringify(data))),data);
+  const portable=JSON.parse(core.exportQuiz({course,unit,quiz}));
+  assert.equal(portable.questions,undefined);
+  assert.deepEqual(portable.sections.map(section=>section.questions.length),[2,1]);
+  assert.equal(portable.sections[1].questions[0].id,undefined);
+  assert.deepEqual(portable.reference,source.reference);
+  assert.deepEqual(core.parseImport(JSON.stringify(portable))[0].sections,expected);
+  assert.equal(Object.hasOwn(JSON.parse(core.exportQuiz({course,unit,quiz:unit.quizzes[1]})),'sections'),false);
+  for(const sections of [null,[],[{title:'',questions:[q]}],[{title:'x'.repeat(201),questions:[q]}],[{title:'Empty',questions:[]}]]){
+    assert.throws(()=>core.parseImport(JSON.stringify({sections})));
+  }
+  assert.throws(()=>core.parseImport(JSON.stringify({...source,questions:[q]})),/either questions or sections/);
+  assert.throws(()=>core.parseImport(JSON.stringify({quizzes:[flat,{sections:[{title:'Large',questions:Array(10000).fill(null)}]}]})),/10,000 questions/);
+  quiz.sections[1].count++;
+  assert.throws(()=>core.validateLibrary(data));
+  assert.throws(()=>core.exportQuiz({course,unit,quiz}));
+});
+
+test('section duration defaults round-trip independently of editable session timers',()=>{
+  const legacyTitle = 'Practice · \u0661\u0663 \u062f\u0642\u064a\u0642\u0629 \u0648\u0664\u0665 \u062b\u0627\u0646\u064a\u0629';
+  const parse = section => core.parseImport(JSON.stringify({sections:[{title:legacyTitle,questions:[q],...section}]}))[0];
+  assert.equal(parse({}).sections[0].durationSeconds,825);
+  for (const durationSeconds of [null,0,-1,1.5,'825',14401]) assert.throws(()=>parse({durationSeconds}));
+  const library=core.emptyLibrary();
+  core.importPacks(library,[parse({durationSeconds:79})]);
+  const course=library.courses[0],unit=course.units[0],quiz=unit.quizzes[0];
+  assert.equal(JSON.parse(core.exportQuiz({course,unit,quiz})).sections[0].durationSeconds,79);
+  const start=Date.now();
+  core.mutate(library,{type:'start',quizId:quiz.id,exam:{count:1,transition:'auto',sections:[{title:legacyTitle,count:1,minutes:83/60}]}},start);
+  assert.equal(core.validateLibrary(library).activeSession.exam.deadlineAt,start+83000);
+  assert.equal(quiz.sections[0].durationSeconds,79);
+});
+
+test('the quiz editor retains section boundaries through recovered content edits and clears invalidated groups',()=>{
+  const {validateDraft}=require('../src/recovery.cjs');
+  const data=core.emptyLibrary();
+  core.importPacks(data,core.parseImport(JSON.stringify({sections:[
+    {title:'A',questions:[q]}, {title:'B',questions:[{...q,prompt:'Which option follows?'}]}
+  ]})));
+  const course=data.courses[0],unit=course.units[0],quiz=unit.quizzes[0];
+  const source={quizId:quiz.id,courseId:course.id,unitId:unit.id,title:'New title',questions:structuredClone(quiz.questions),
+    destination:{course:course.id,unit:unit.id,courseTitle:'',unitTitle:''}};
+  source.questions[0].prompt='An edited prompt?';
+  const recovered=validateDraft({version:1,savedAt:new Date().toISOString(),editor:source}).editor;
+  core.mutate(data,{...recovered,type:'saveQuiz'});
+  assert.deepEqual(quiz.sections,[{title:'A',count:1},{title:'B',count:1}]);
+  assert.equal(quiz.questions[0].prompt,'An edited prompt?');
+  core.mutate(data,{...source,type:'saveQuiz',questions:[...quiz.questions].reverse()});
+  assert.equal(Object.hasOwn(quiz,'sections'),false);
+  assert.deepEqual(core.validateLibrary(data),data);
+});
+
 test('save and multi-quiz import create or reuse destinations without duplicate courses or units',()=>{
   const data=core.emptyLibrary();core.mutate(data,{type:'saveQuiz',target:{courseTitle:'Biology',unitTitle:'Cells'},title:'Manual',questions:[q]});
   const course=data.courses[0],unit=course.units[0];
@@ -57,10 +126,11 @@ test('invalid and failed destinations leave source quizzes and library files unt
     const course=store.data.courses[0],unit=course.units[0],quizId=unit.quizzes[0].id,other=store.data.courses.at(-1);
     const packs=core.parseImport(JSON.stringify({title:'Import',questions:[q]}));
     const targets=[null,[],{courseId:'missing',unitTitle:'New'},{courseTitle:'New',unitId:unit.id},{courseId:other.id,unitId:unit.id},{courseId:course.id,courseTitle:'Both',unitId:unit.id},{courseTitle:'New',unitTitle:' '},{unitTitle:'Orphan'},{courseTitle:'x'.repeat(201),unitTitle:'Unit'},{courseId:course.id,unitId:unit.id,unexpected:true}];
-    const before=structuredClone(store.data),file=await fs.readFile(store.file),backup=await fs.readFile(store.file+'.bak');
+    await store.saveRecoveryCopy();
+    const before=structuredClone(store.data),file=await fs.readFile(store.file),backup=await fs.readFile(store.closeBackup);
     for(const target of targets){
       for(const operation of [data=>core.mutate(data,{type:'moveQuiz',quizId,target}),data=>core.mutate(data,{type:'saveQuiz',target,title:'Manual',questions:[q]}),data=>core.importPacks(data,packs,target)])await assert.rejects(store.change(operation));
-      assert.deepEqual(store.data,before);assert.deepEqual(await fs.readFile(store.file),file);assert.deepEqual(await fs.readFile(store.file+'.bak'),backup);
+      assert.deepEqual(store.data,before);assert.deepEqual(await fs.readFile(store.file),file);assert.deepEqual(await fs.readFile(store.closeBackup),backup);
     }
     const originalWrite=store.write;store.write=async()=>{throw new Error('Disk unavailable');};
     await assert.rejects(store.change(data=>core.mutate(data,{type:'moveQuiz',quizId,target:{courseTitle:'New',unitTitle:'New'}})),/Disk unavailable/);store.write=originalWrite;
@@ -150,6 +220,7 @@ test('quiz instructions have explicit automatic/ask policies and examples accept
   const draft=instructions.defaults(),markdown=instructions.generate(draft);
   for(const field of instructions.fields)assert.ok(markdown.includes(`- ${field.label}: Let the agent decide.`));
   assert.match(markdown,/stop and ask/);assert.match(markdown,/wait for answers/);assert.match(markdown,/never invent citations/);assert.match(markdown,/No SVG, local paths, external URLs/);
+  assert.match(markdown,/Sections are optional/);assert.match(markdown,/number of sections, and questions per section/);
   const sample=JSON.parse(markdown.match(/```json\n([\s\S]+?)\n```/)[1]),packs=core.parseImport(JSON.stringify(sample));
   assert.deepEqual(packs[0].questions.map(q=>q.type),core.types.map(t=>t.id));
   draft.language={mode:'value',value:'العربية'};draft.difficulty={mode:'ask',value:'hard'};
@@ -416,17 +487,22 @@ test('atomic transactions survive restart, serialize writes and roll back invali
     await assert.rejects(store.change(d=>core.mutate(d,{type:'createUnit',courseId:'missing',title:'Oops'})),/not found/);
     assert.equal(store.data.courses.length,2);
     const restarted=new Store(dir);await restarted.load();assert.equal(restarted.data.courses.length,2);
-    const before=JSON.parse(await fs.readFile(store.file+'.bak','utf8'));assert.equal(before.courses.length,1);
+    await store.saveRecoveryCopy();
+    const backup=JSON.parse(await fs.readFile(store.closeBackup,'utf8'));assert.equal(backup.courses.length,2);
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
 test('corruption recovery preserves the damaged source and never silently resets a library',async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-test-'));
   try{
     const store=new Store(dir);await store.load(sampleLibrary);await store.change(d=>core.mutate(d,{type:'createCourse',title:'New'}));
-    await fs.writeFile(store.file,'damaged');const recovery=new Store(dir);await recovery.load();assert.equal(recovery.data.courses.length,3);assert.match(recovery.notice,/recovered/);
-    assert.equal((await fs.readdir(dir)).filter(f=>f.startsWith('library-damaged-')).length,1);
-    await fs.writeFile(store.file,'broken');await fs.writeFile(store.file+'.bak','broken');
-    await assert.rejects(new Store(dir).load(sampleLibrary),/preserved/);assert.equal(await fs.readFile(store.file,'utf8'),'broken');
+    await store.saveRecoveryCopy();
+    await fs.writeFile(store.file,'damaged');const recovery=new Store(dir);
+    await assert.rejects(recovery.load(sampleLibrary));assert.equal(await fs.readFile(store.file,'utf8'),'damaged');
+    await recovery.recover(store.closeBackup);assert.deepEqual(recovery.data,store.data);
+    const archived=(await fs.readdir(dir)).filter(f=>f.startsWith('library.sqlite.damaged-'));
+    assert.equal(archived.length,1);assert.equal(await fs.readFile(path.join(dir,archived[0]),'utf8'),'damaged');
+    await fs.writeFile(store.file,'broken');await fs.writeFile(store.closeBackup,'broken');
+    await assert.rejects(recovery.recover(store.closeBackup));assert.equal(await fs.readFile(store.file,'utf8'),'broken');
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
 
@@ -446,23 +522,29 @@ test('duplicate imports keep maximum-length titles valid and all quizzes survive
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
 
-test('a missing primary library recovers its backup and never seeds over an invalid backup',async()=>{
+test('migration preserves a legacy rolling backup and a missing database never reseeds',async()=>{
   const dir=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-missing-library-'));
   try{
-    const store=new Store(dir);await store.load();
-    await store.change(data=>core.importPacks(data,core.parseImport(JSON.stringify({title:'Recovery quiz',questions:[q]}))));
-    const quiz=store.data.courses[0].units[0].quizzes[0];
-    await store.change(data=>{core.mutate(data,{type:'start',quizId:quiz.id});core.mutate(data,{type:'answer',questionId:quiz.questions[0].id,answer:0});core.mutate(data,{type:'finish'});core.mutate(data,{type:'start',quizId:quiz.id});core.mutate(data,{type:'answer',questionId:quiz.questions[0].id,answer:1});});
-    const expected=structuredClone(store.data);
-    await store.change(()=>{});const backup=await fs.readFile(store.file+'.bak','utf8');
+    const expected=core.emptyLibrary();
+    core.importPacks(expected,core.parseImport(JSON.stringify({title:'Recovery quiz',questions:[q]})));
+    const quiz=expected.courses[0].units[0].quizzes[0];
+    core.mutate(expected,{type:'start',quizId:quiz.id});
+    core.mutate(expected,{type:'answer',questionId:quiz.questions[0].id,answer:0});
+    core.mutate(expected,{type:'finish'});
+    core.mutate(expected,{type:'start',quizId:quiz.id});
+    core.mutate(expected,{type:'answer',questionId:quiz.questions[0].id,answer:1});
+    const backupFile=path.join(dir,'library.json.bak'),backup=JSON.stringify(expected);
+    await fs.writeFile(backupFile,'damaged backup');
+    const noSeed=()=>{throw new Error('Unexpected seed');};
+    await assert.rejects(new Store(dir).load(noSeed),/could not be read/);
+    await fs.writeFile(backupFile,backup);
+    const store=new Store(dir);await store.load(noSeed);
+    assert.deepEqual(store.data,expected);assert.match(store.notice,/migrated/);
+    assert.equal(await fs.readFile(backupFile,'utf8'),backup);
     await fs.unlink(store.file);
-    let seeded=false;const recovery=new Store(dir);await recovery.load(()=>{seeded=true;return sampleLibrary();});
-    assert.equal(seeded,false);assert.deepEqual(recovery.data,expected);assert.match(recovery.notice,/recovered/);
-    assert.equal(await fs.readFile(store.file+'.bak','utf8'),backup);
-    assert.deepEqual(JSON.parse(await fs.readFile(store.file,'utf8')),expected);
-    await fs.unlink(store.file);await fs.writeFile(store.file+'.bak','damaged backup');
-    await assert.rejects(new Store(dir).load(sampleLibrary),/preserved/);
-    assert.equal(await fs.readFile(store.file+'.bak','utf8'),'damaged backup');
-    await assert.rejects(fs.stat(store.file),{code:'ENOENT'});
+    await assert.rejects(new Store(dir).load(noSeed),/missing/);
+    await store.recover(backupFile);
+    expected.activeSession.timing.runningSince=null;
+    assert.deepEqual((await new Store(dir).load()).activeSession,expected.activeSession);
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });

@@ -18,6 +18,7 @@ function validateDraft(raw){
     if(!q||(q.type!==undefined&&!core.types.some(t=>t.id===q.type))||!['text','html','markdown'].includes(q.format||'text'))throw new Error('This editor draft has an invalid question.');
     const limit=q.format==='html'?images.MAX_HTML_LENGTH:q.format==='markdown'?100000:10000;
     const next={type:q.type||'single-choice',format:q.format||'text',prompt:draftText(q.prompt,limit),explanation:draftText(q.explanation,limit)};
+    if(e.quizId && typeof q.id==='string') next.id=q.id;
     if(q.type==='written-answer'){
       if(['options','choices','correctAnswer','correctAnswers','pairs'].some(key=>q[key]!==undefined)||!Array.isArray(q.acceptedAnswers)||q.acceptedAnswers.length<1||q.acceptedAnswers.length>core.responseLimits.maxAcceptedAnswers||q.caseSensitive!==undefined&&typeof q.caseSensitive!=='boolean')throw new Error('This editor draft has invalid written answers.');
       next.acceptedAnswers=Array.from(q.acceptedAnswers,value=>draftText(value,core.responseLimits.maxWrittenLength));next.caseSensitive=q.caseSensitive===true;
@@ -83,14 +84,6 @@ class Recovery{
     const file=path.join(this.historyDirectory,id),stat=await fs.lstat(file);
     if(!stat.isFile()||stat.isSymbolicLink())throw new Error('This backup is not a regular file.');
     return core.validateLibrary(JSON.parse(await fs.readFile(file,'utf8')));
-  }
-  async check(file){
-    const checks=[];
-    for(const [name,target] of [['Current library',file],['Rolling backup',file+'.bak']]){
-      try{const library=core.validateLibrary(JSON.parse(await fs.readFile(target,'utf8')));const quizzes=library.courses.flatMap(c=>c.units.flatMap(u=>u.quizzes));checks.push({name,status:'valid',courses:library.courses.length,quizzes:quizzes.length,questions:quizzes.reduce((n,q)=>n+q.questions.length,0),attempts:library.attempts.length});}
-      catch(error){checks.push({name,status:error.code==='ENOENT'?'missing':'damaged',detail:error.code==='ENOENT'?'No file exists yet.':error.message});}
-    }
-    return checks;
   }
 }
 module.exports={Recovery,validateDraft,MAX_DRAFT_BYTES,MAX_SNAPSHOTS,MAX_HISTORY_BYTES};

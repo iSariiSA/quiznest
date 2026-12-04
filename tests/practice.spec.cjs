@@ -21,8 +21,8 @@ test('agent entry from New quiz, start options, instant feedback, restart, resto
   await page.locator('.course-row').getByRole('button').click();await page.getByRole('button',{name:'Basics',exact:true}).click();
   await page.getByRole('button',{name:'New quiz',exact:true}).click();await expect(page.getByLabel('Quiz title',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:'Write manually',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Import file',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Prepare with an agent',exact:true})).toBeVisible();
   await page.screenshot({path:path.join(outputs,'Quiznet-new-quiz-method.png')});
-  const before=await fs.readFile(path.join(directory,'data/library.json'),'utf8');
-  await page.getByRole('button',{name:'Prepare with an agent',exact:true}).click();await expect(page.getByRole('heading',{name:'Prepare a quiz',exact:true})).toBeVisible();expect(await fs.readFile(path.join(directory,'data/library.json'),'utf8')).toBe(before);
+  const before=await fs.readFile(path.join(directory,'data/library.sqlite'),'hex');
+  await page.getByRole('button',{name:'Prepare with an agent',exact:true}).click();await expect(page.getByRole('heading',{name:'Prepare a quiz',exact:true})).toBeVisible();expect(await fs.readFile(path.join(directory,'data/library.sqlite'),'hex')).toBe(before);
   const returned=path.join(directory,'returned.json');await fs.writeFile(returned,JSON.stringify({course:'Agent course',unit:'Agent unit',title:'Agent example',questions:[{prompt:'Is zero even?',options:['Yes','No'],correctAnswer:0}]}));
   await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},returned);
   await page.getByRole('button',{name:'Import quiz…',exact:true}).click();const seeded=await library();await expect(page.locator('#import-target')).toHaveValue(seeded.courses[0].id);await expect(page.getByRole('dialog').locator('select[name=unit]')).toHaveValue(seeded.courses[0].units[0].id);

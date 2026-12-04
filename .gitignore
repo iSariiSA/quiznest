@@ -14,6 +14,8 @@ data/
 .env.*
 !.env.example
 library.json*
+library.sqlite*
+library-recovery.json*
 Quiznet-backup-*.json
 before-restore-*.json
 library-damaged-*.json

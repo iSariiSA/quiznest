@@ -14,13 +14,13 @@ async function imageLoaded(locator){await expect.poll(()=>locator.evaluate(img=>
 
 test('math and diagrams stay offline through preview, export, resume, results and backup restore',async()=>{
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
-  const library=path.join(directory,'data/library.json'),before=await fs.readFile(library,'utf8');
+  const library=path.join(directory,'data/library.sqlite'),before=await fs.readFile(library,'hex');
   await pick(path.resolve(__dirname,'../examples/math-diagrams.json'));await menu('Import…');
   await expect(page.locator('.import-question-prompt .katex')).toHaveCount(1);await expect(page.locator('.import-question-choices .katex')).toHaveCount(4);await imageLoaded(page.locator('.import-question-card .question-image'));
   await expect(page.locator('.import-correct-label, .import-question-card .explanation')).toHaveCount(0);
   await page.getByRole('button',{name:'Show correct answer',exact:true}).click();await expect(page.locator('.import-question-card .explanation .katex')).toHaveCount(1);await imageLoaded(page.locator('.import-question-card .explanation img'));
   await page.getByRole('button',{name:'Next question',exact:true}).click();await expect(page.locator('.import-question-prompt mtable')).toHaveCount(1);await expect(page.locator('.import-question-card .explanation')).toHaveCount(0);
-  await page.getByLabel('Question number',{exact:true}).fill('3');await page.getByLabel('Question number',{exact:true}).press('Tab');await expect(page.locator('.import-question-prompt .katex')).toHaveCount(1);expect(await fs.readFile(library,'utf8')).toBe(before);
+  await page.getByLabel('Question number',{exact:true}).fill('3');await page.getByLabel('Question number',{exact:true}).press('Tab');await expect(page.locator('.import-question-prompt .katex')).toHaveCount(1);expect(await fs.readFile(library,'hex')).toBe(before);
   await page.getByRole('dialog').getByRole('button',{name:'Import',exact:true}).click();await expect(page.locator('#toast')).toContainText('Imported.');
   await page.locator('.course-row').filter({hasText:'Mathematics'}).getByRole('button').click();
   const exported=path.join(directory,'math-export.json');await save(exported);await page.getByRole('button',{name:'Options for Math & diagrams',exact:true}).click();await page.getByRole('menuitem',{name:'Export…',exact:true}).click();await expect(page.locator('#toast')).toContainText('Exported');

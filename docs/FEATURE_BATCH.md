@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Contributing](../CONTRIBUTING.md)
 
-**Current status: no open feature batch.** The published application is Quiznet v1.37.0. Its completed validation is recorded in the [release notes](https://github.com/iSariiSA/quiznest/releases/tag/v1.37.0) and [changelog](../CHANGELOG.md).
+**Current status: no open feature batch.** Multiple saved attempts and cross-course quiz composition were verified and installed locally in Quiznet v1.41.0. See the [changelog](../CHANGELOG.md#quiznet-v1410) for validation and installation details.
 
 The owner prefers to collect small changes before a final testing and installation pass. When a new batch is explicitly requested, record its scope, completed work and remaining decisions here.
 

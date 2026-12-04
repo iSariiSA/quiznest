@@ -1,18 +1,18 @@
-const {command}=require('./ui-actions.cjs');
+const {command,isolateClipboard}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const os=require('node:os');
-let app,page,directory,clipboardText;
+let app,page,directory;
 test.beforeEach(async()=>{
   directory=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-bugfixes-'));
   const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;
   app=await electron.launch({executablePath:process.env.QUIZNET_ELECTRON_PATH||undefined,args:[path.resolve(__dirname,'..')],env});
   page=await app.firstWindow();await expect(page.locator('.brand')).toBeVisible();await page.getByRole('button',{name:'Library',exact:true}).click();
-  clipboardText=await app.evaluate(({clipboard})=>clipboard.readText());
+  await isolateClipboard(app);
 });
 test.afterEach(async()=>{
-  if(app){await app.evaluate(({clipboard},value)=>clipboard.writeText(value),clipboardText||'');await app.close();}
+  await app?.close();
   const resolved=path.resolve(directory);if(!resolved.startsWith(path.resolve(os.tmpdir())+path.sep)||!path.basename(resolved).startsWith('quiznet-bugfixes-'))throw new Error('Unexpected test directory');
   await fs.rm(resolved,{recursive:true,force:true});
 });
@@ -34,7 +34,7 @@ test('exact question mixes update the total when counts and included types chang
   await expect(page.getByLabel('Number of questions value',{exact:true})).toHaveValue('7');
   await page.getByRole('button',{name:'Copy instructions',exact:true}).click();
   await expect.poll(()=>app.evaluate(({clipboard})=>clipboard.readText())).toContain('- Number of questions: 7');
-  const before=await fs.readFile(path.join(directory,'data/library.json'),'utf8');
+  const before=await fs.readFile(path.join(directory,'data/library.sqlite'),'hex');
   await page.getByRole('button',{name:'History',exact:true}).click();
   await command(page,'Prepare a quiz…');
   await expect(page.getByLabel('Number of questions value',{exact:true})).toHaveValue('7');
@@ -49,7 +49,7 @@ test('exact question mixes update the total when counts and included types chang
   await expect.poll(()=>app.evaluate(({clipboard})=>clipboard.readText())).toContain('- Number of questions: Ask the user');
   await page.getByLabel('Number of questions',{exact:true}).selectOption('auto');
   await page.getByLabel('Multiple choice (one answer) count',{exact:true}).fill('7');
-  expect(await fs.readFile(path.join(directory,'data/library.json'),'utf8')).toBe(before);
+  expect(await fs.readFile(path.join(directory,'data/library.sqlite'),'hex')).toBe(before);
 });
 test('disabling code clears its dependent language setting and allows instruction export',async()=>{
   await command(page,'Prepare a quiz…');

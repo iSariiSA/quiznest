@@ -8,10 +8,10 @@
   if(!source||typeof source!=='object'||Array.isArray(source))return fail();let state,q,answer,index,quizId,checked;
   if(source.source==='quiz'){
    state=data.activeSession;index=state?.position;const id=state?.questionIds[index];q=practice.sessionQuiz(data,state)?.questions.find(q=>q.id===id);
-   if(!q||id!==source.questionId)return fail();answer=state.answers[id];checked=state.practice?.feedback==='instant'&&state.checkedQuestionIds?.includes(id);quizId=state.quizId;
+   if(!q||id!==source.questionId)return fail();answer=state.answers[id];checked=state.practice?.feedback==='instant'&&state.checkedQuestionIds?.includes(id);quizId=state.mixed?.quizIds[index]??state.quizId;
   }else if(source.source==='result'){
    state=data.attempts.find(a=>a.id===source.attemptId);index=source.index;
-   if(!state||!Number.isInteger(index)||index<0||index>=state.questions.length)return fail();q=state.questions[index];answer=state.answers[index];checked=true;quizId=state.quizId;
+   if(!state||!Number.isInteger(index)||index<0||index>=state.questions.length)return fail();q=state.questions[index];answer=state.answers[index];checked=true;quizId=state.mixed?.quizIds[index]??state.quizId;
   }else if(source.source==='daily'){
    state=data.dailyReview?.active;quizId=state?.quizId;
    for(const c of data.courses)for(const u of c.units)for(const quiz of u.quizzes)if(quiz.id===quizId)q=quiz.questions.find(q=>q.id===state.questionId);
@@ -33,7 +33,7 @@
  function mutate(data,action){
   if(typeof action.correct!=='boolean'||typeof action.remember!=='boolean'||action.remember&&!action.correct)throw new Error('Choose a valid written-answer review.');
   const r=resolve(data,action.source);
-  if(r.source==='result'&&data.activeSession?.sourceAttemptId===r.state.id)throw new Error('Finish or discard the missed-question attempt before changing this result.');
+  if(r.source==='result'&&[data.activeSession,...(data.pausedSessions||[])].some(s=>s?.sourceAttemptId===r.state.id))throw new Error('Finish or discard the missed-question attempt before changing this result.');
   const live=action.remember?original(data,r):null;
   if(action.remember&&!live)throw new Error('The original question is unavailable or has changed. Mark this response correct without saving an accepted answer.');
   const addAnswer=live&&!questions.isCorrect(live,r.answer);

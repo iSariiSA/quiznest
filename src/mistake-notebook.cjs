@@ -5,7 +5,7 @@ const keyFor=q=>createHash('sha256').update(JSON.stringify(Object.fromEntries(Ob
 function collect(data){
   const map=new Map();
   const add=(entry,count)=>{const old=map.get(entry.key);if(!old)map.set(entry.key,{...structuredClone(entry),count});else{old.count+=count;if(Date.parse(entry.lastAt)>Date.parse(old.lastAt))Object.assign(old,{question:structuredClone(entry.question),answer:structuredClone(entry.answer),title:entry.title,lastAt:entry.lastAt});}};
-  for(const a of data.attempts)for(let i=0;i<a.questions.length;i++){const q=a.questions[i];if(!questions.resultCorrect(a,i))add({key:keyFor(q),question:studyAids.capture(q,a),answer:a.answers[i],title:a.title,lastAt:a.completedAt,note:''},1);}
+  for(const a of data.attempts)for(let i=0;i<a.questions.length;i++){const q=a.questions[i];if(a.answers[i]!==null&&!questions.resultCorrect(a,i))add({key:keyFor(q),question:studyAids.capture(q,a),answer:a.answers[i],title:a.title,lastAt:a.completedAt,note:''},1);}
   for(const e of data.mistakeNotebook?.entries||[]){add(e,e.dailyCount);map.get(e.key).note=e.note;}
   return [...map.values()].sort((a,b)=>Date.parse(b.lastAt)-Date.parse(a.lastAt)||a.key.localeCompare(b.key));
 }

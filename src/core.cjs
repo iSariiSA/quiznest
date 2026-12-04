@@ -6,6 +6,8 @@ const writtenReview=require('./ui/written-review.js');
 const codePolicy = require('./ui/code-policy.js');
 const timing = require('./ui/timing.js');
 const practice = require('./ui/practice.js');
+const modes = require('./ui/quiz-modes.js');
+const composer = require('./ui/quiz-composer.js');
 const courseFocus = require('./ui/course-focus.js');
 const organization=require('./library-organization.cjs');
 const notebook=require('./mistake-notebook.cjs');
@@ -113,6 +115,27 @@ function parseCSV(source) {
     return Object.fromEntries(headers.map((h, j) => [h, r[j]]));
   });
 }
+function importContents(pack, index, remaining) {
+  const label = `Quiz ${index + 1}`;
+  if (pack?.sections === undefined) {
+    if (!Array.isArray(pack?.questions) || !pack.questions.length) throw new Error(`${label} needs a questions array.`);
+    if (pack.questions.length > remaining) throw new Error('Import up to 10,000 questions at a time.');
+    return {questions: pack.questions};
+  }
+  if (pack.questions !== undefined) throw new Error(`${label} must use either questions or sections.`);
+  if (!Array.isArray(pack.sections) || !pack.sections.length || pack.sections.length > 10000) {
+    throw new Error(`${label} needs between 1 and 10,000 sections.`);
+  }
+  let total = 0;
+  const groups = pack.sections.map((section, i) => {
+    if (!Array.isArray(section?.questions) || !section.questions.length) throw new Error(`${label}, section ${i + 1} needs a nonempty questions array.`);
+    total += section.questions.length;
+    if (total > remaining) throw new Error('Import up to 10,000 questions at a time.');
+    const durationSeconds = section.durationSeconds === undefined && typeof section.title === 'string' ? modes.titleDuration(section.title) : section.durationSeconds;
+    return {title: section.title, count: section.questions.length, durationSeconds};
+  });
+  return {sections: modes.sectionDefinitions(groups, total), questions: pack.sections.flatMap(section => section.questions)};
+}
 function parseImport(source, extension = 'json', filename = 'Imported quiz') {
   if (typeof source !== 'string' || Buffer.byteLength(source) > MAX_IMPORT_BYTES) throw new Error('Import files must be smaller than 20 MB.');
   let packs;
@@ -157,21 +180,31 @@ function parseImport(source, extension = 'json', filename = 'Imported quiz') {
   }
   if (!packs.length || packs.length > 1000) throw new Error('Import must contain 1–1,000 quizzes.');
   let count = 0;
-  const result = packs.map((p, i) => {
-    if (!Array.isArray(p?.questions) || !p.questions.length) throw new Error(`Quiz ${i + 1} needs a questions array.`);
-    count += p.questions.length;
-    if(count>10000)throw new Error('Import up to 10,000 questions at a time.');
+  return packs.map((p, i) => {
+    const {questions, sections} = importContents(p, i, 10000 - count);
+    count += questions.length;
     return {
       course: text(p.course || 'Imported course', 'Course'), unit: text(p.unit || 'Unit 1', 'Unit'),
-      title: text(p.title || filename, 'Quiz title'), ...(p.reference!==undefined?{reference:aids.reference(p.reference,p.questions.length)}:{}), questions: p.questions.map((q, n) => ({ ...question(q, n), id: id() }))
+      title: text(p.title || filename, 'Quiz title'), ...(sections ? {sections} : {}),
+      ...(p.reference!==undefined?{reference:aids.reference(p.reference,questions.length)}:{}), questions: questions.map((q, n) => ({ ...question(q, n), id: id() }))
     };
   });
-  if (count > 10000) throw new Error('Import up to 10,000 questions at a time.');
-  return result;
 }
 function emptyLibrary() { return { version: 1, courses: [], attempts: [], activeSession: null }; }
+function portableQuiz({course,unit,quiz}) {
+  const header = {course:course.title, unit:unit.title, title:quiz.title, ...(quiz.reference ? {reference:quiz.reference} : {})};
+  const questions = quiz.questions.map(({id,...q}) => q);
+  if (quiz.sections === undefined) return {...header, questions};
+  let start = 0;
+  const sections = modes.sectionDefinitions(quiz.sections, questions.length).map(({title,count,durationSeconds}) => {
+    const group = {title, ...(durationSeconds === undefined ? {} : {durationSeconds}), questions: questions.slice(start, start + count)};
+    start += count;
+    return group;
+  });
+  return {...header, sections};
+}
 function exportQuiz({course,unit,quiz}){
-  const portable={course:course.title,unit:unit.title,title:quiz.title,...(quiz.reference?{reference:quiz.reference}:{}),questions:quiz.questions.map(({id,...q})=>q)};
+  const portable=portableQuiz({course,unit,quiz});
   const formatted=JSON.stringify(portable,null,2);
   if(Buffer.byteLength(formatted)<=MAX_IMPORT_BYTES)return formatted;
   const compact=JSON.stringify(portable);
@@ -191,6 +224,7 @@ function validateLibrary(raw) {
     units: (Array.isArray(c.units) ? c.units : (() => { throw new Error('Course is missing units.'); })()).map(u => ({
       id: checkedID(u.id), title: text(u.title, 'Unit'),
       quizzes: (Array.isArray(u.quizzes) ? u.quizzes : (() => { throw new Error('Unit is missing quizzes.'); })()).map(q => ({
+        ...(q.sections!==undefined?{sections:modes.sectionDefinitions(q.sections,q.questions?.length)}:{}),
         id: checkedID(q.id), title: text(q.title, 'Quiz'), ...(q.reference!==undefined?{reference:aids.reference(q.reference,q.questions?.length||0)}:{}), createdAt: q.createdAt || new Date().toISOString(),
         questions: (Array.isArray(q.questions) ? q.questions : (() => { throw new Error('Quiz is missing questions.'); })()).map((item, i) => { const n = question(item,i); n.id = checkedID(item.id); return n; })
       }))
@@ -203,35 +237,98 @@ function validateLibrary(raw) {
   library.attempts = raw.attempts.map(a => {
     if (!a || typeof a.quizId !== 'string' || !Array.isArray(a.questions) || !Array.isArray(a.answers) || !Number.isFinite(a.elapsedSeconds) || a.elapsedSeconds < 0 || !Number.isFinite(Date.parse(a.completedAt))) throw new Error('Backup contains an invalid attempt.');
     const questions = Array.from(a.questions,question);
-    if (!questions.length || a.answers.length !== questions.length || Array.from(a.answers).some((v,i) => !questionModel.validAnswer(questions[i],v))) throw new Error('Backup contains invalid answers.');
+    if (!questions.length || a.answers.length !== questions.length || Array.from(a.answers).some((v,i) => !(a.exam&&v===null)&&!questionModel.validAnswer(questions[i],v))) throw new Error('Backup contains invalid answers.');
+    const exam=a.exam===undefined?undefined:modes.validateExam(a.exam,questions.length,null,true);
+    if(exam&&(a.practice?.feedback!=='review'||exam.expired!==(Date.parse(a.completedAt)===exam.deadlineAt)||Date.parse(a.completedAt)>exam.deadlineAt))throw new Error('Backup has inconsistent exam timing.');
     if(a.missedOnly!==undefined&&typeof a.missedOnly!=='boolean')throw new Error('Backup has invalid attempt scope.');
+    if(a.focusedOnly!==undefined&&(typeof a.focusedOnly!=='boolean'||a.focusedOnly&&a.missedOnly))throw new Error('Backup has invalid attempt scope.');
     const corrections=questionModel.selfCorrectionIndices(a.selfCorrectedIndices,questions,a.answers);
-    return { id: checkedID(a.id), quizId: a.quizId, title: text(a.title, 'Attempt title'), ...(a.reference?{reference:aids.reference(a.reference,questions.length)}:{}), completedAt: a.completedAt, elapsedSeconds: a.elapsedSeconds, questions, answers: structuredClone(a.answers), total: questions.length, ...(corrections!==undefined?{selfCorrectedIndices:corrections}:{}), score: questions.filter((q,i)=>questionModel.reviewedCorrect(q,a.answers[i],corrections?.includes(i))).length, ...timing.validateAttempt(a,questions.length), ...(a.practice!==undefined?{practice:practice.validate(a.practice)}:{}),...(a.missedOnly!==undefined?{missedOnly:a.missedOnly}:{}) };
+    const reviewDetails={
+      ...(a.flaggedIndices!==undefined?{flaggedIndices:practice.validateFlags(a.flaggedIndices,questions.length)}:{}),
+      ...(a.questionNotes!==undefined?{questionNotes:practice.validateNotes(a.questionNotes,questions.length)}:{}),
+      ...(a.retryScopes!==undefined?{retryScopes:practice.validateScopes(a.retryScopes)}:{}),
+      ...(a.confidence!==undefined?{confidence:modes.confidenceMarks(a.confidence,a.answers.flatMap((answer,index)=>answer===null?[]:[String(index)]),a.practice?.trackConfidence)}:{}),
+      ...(a.mixed!==undefined?{mixed:modes.validateMix(a.mixed,questions.length,a.quizId)}:{}),
+      ...(exam?{exam}:{}),
+      ...(a.focusedOnly!==undefined?{focusedOnly:a.focusedOnly}:{})
+    };
+    return { id: checkedID(a.id), quizId: a.quizId, title: text(a.title, 'Attempt title'), ...(a.reference?{reference:aids.reference(a.reference,questions.length)}:{}), completedAt: a.completedAt, elapsedSeconds: a.elapsedSeconds, questions, answers: structuredClone(a.answers), total: questions.length, ...(corrections!==undefined?{selfCorrectedIndices:corrections}:{}), score: questions.filter((q,i)=>questionModel.reviewedCorrect(q,a.answers[i],corrections?.includes(i))).length, ...timing.validateAttempt(a,questions.length), ...(a.practice!==undefined?{practice:practice.validate(a.practice)}:{}),...(a.missedOnly!==undefined?{missedOnly:a.missedOnly}:{}),...reviewDetails };
   });
-  if (raw.activeSession) {
-    const s = raw.activeSession, q = practice.sessionQuiz(library,s),byId=new Map(q?.questions.map(item=>[item.id,item])),questionIds=new Set(Array.isArray(s.questionIds)?s.questionIds:[]),checkedIds=new Set(Array.isArray(s.checkedQuestionIds)?s.checkedQuestionIds:[]);
-    if (!q || !Array.isArray(s.questionIds) || questionIds.size !== q.questions.length || s.questionIds.length !== q.questions.length || s.questionIds.some(key => !byId.has(key)) || !Number.isInteger(s.position) || s.position < 0 || s.position >= q.questions.length || !Number.isFinite(Date.parse(s.startedAt)) || !s.answers || Array.isArray(s.answers) || typeof s.answers !== 'object') throw new Error('Backup has an invalid unfinished quiz.');
+  function validateSession(s) {
+    const retryScopes=s.retryScopes===undefined?undefined:practice.validateScopes(s.retryScopes);
+    if(retryScopes&&(typeof s.sourceAttemptId!=='string'||!Array.isArray(s.questionIds)||!s.questionIds.length))throw new Error('Backup has an invalid practice source.');
+    if(!Array.isArray(s.questionIds)||!s.questionIds.length)throw new Error('Backup has an invalid unfinished quiz.');
+    const exam=s.exam===undefined?undefined:modes.validateExam(s.exam,s.questionIds.length,s.startedAt,false);
+    const mixed=s.mixed===undefined?undefined:modes.validateMix(s.mixed,s.questionIds.length,s.quizId);
+    let mixedQuestions,mixedTitle;
+    if(s.mixedQuestions!==undefined){
+      if(!mixed||s.sourceAttemptId!==undefined||!Array.isArray(s.mixedQuestions)||s.mixedQuestions.length!==s.questionIds.length||s.mixedQuestions.length>(mixed?.combined?10000:modes.mixLimit))throw new Error('Backup contains an invalid mixed quiz.');
+      mixedQuestions=Array.from(s.mixedQuestions,question);
+      mixedTitle=text(s.mixedTitle,'Mixed practice title');
+    }else if(mixed&&!library.attempts.some(a=>a.id===s.sourceAttemptId&&a.mixed?.courseId===mixed.courseId))throw new Error('Backup contains invalid mixed quiz sources.');
+    const q = practice.sessionQuiz(library,{...s,mixedQuestions}),byId=new Map(q?.questions.map(item=>[item.id,item])),questionIds=new Set(s.questionIds),checkedIds=new Set(Array.isArray(s.checkedQuestionIds)?s.checkedQuestionIds:[]);
+    if (!q || questionIds.size!==s.questionIds.length || (!exam&&questionIds.size!==q.questions.length) || s.questionIds.some(key=>!byId.has(key)) || !Number.isInteger(s.position) || s.position < 0 || s.position >= s.questionIds.length || !Number.isFinite(Date.parse(s.startedAt)) || !s.answers || Array.isArray(s.answers) || typeof s.answers !== 'object' || exam&&s.practice?.feedback!=='review') throw new Error('Backup has an invalid unfinished quiz.');
+    if(exam?.sections){
+      const range=modes.sectionRange(exam);
+      if(mixed||s.sourceAttemptId!==undefined||!validSectionPlan(q,exam)||s.position<range.start||s.position>=range.end||
+        (exam.waiting&&(s.position!==range.start||s.timing?.runningSince!=null)))throw new Error('Backup contains an invalid active section.');
+      const editableEnd=exam.waiting?range.start:range.end;
+      let offset=0;
+      for(const section of exam.sections){
+        const end=offset+section.count,ids=new Set(q.questions.slice(offset,end).map(item=>item.id));
+        for(let i=offset;i<end;i++){
+          const key=s.questionIds[i];
+          if(!ids.has(key)||(i>=editableEnd&&(Object.hasOwn(s.answers,key)||Object.hasOwn(s.confidence||{},i)||
+            Object.hasOwn(s.questionNotes||{},i)||(s.timing?.questionMs?.[key]??0)!==0))){
+            throw new Error('Backup contains invalid section progress.');
+          }
+        }
+        offset=end;
+      }
+      if(Array.isArray(s.flaggedQuestionIds)){
+        const visitedIds=new Set(s.questionIds.slice(0,editableEnd));
+        if(s.flaggedQuestionIds.some(key=>!visitedIds.has(key)))throw new Error('Backup contains invalid section flags.');
+      }
+    }
     const answers = {};
     for (const [key,value] of Object.entries(s.answers)) {
       const item = byId.get(key);
-      if (!item || !questionModel.validAnswer(item,value,true)) throw new Error('Backup has an invalid saved answer.');
+      if (!item || !questionIds.has(key) || !questionModel.validAnswer(item,value,true)) throw new Error('Backup has an invalid saved answer.');
       answers[key] = structuredClone(value);
     }
-    library.activeSession = { quizId:s.quizId, questionIds:s.questionIds, answers, position:s.position, startedAt:s.startedAt };
+    const validated = { quizId:s.quizId, questionIds:s.questionIds, answers, position:s.position, startedAt:s.startedAt };
+    if(exam)validated.exam=exam;
+    if(mixed)validated.mixed=mixed;
+    if(mixedQuestions)Object.assign(validated,{mixedQuestions,mixedTitle});
+    if(s.confidence!==undefined)validated.confidence=modes.confidenceMarks(s.confidence,s.questionIds.map((_,index)=>String(index)),s.practice?.trackConfidence);
     if(s.optionOrders!==undefined){
-      if(!s.optionOrders||typeof s.optionOrders!=='object'||Array.isArray(s.optionOrders)||Object.keys(s.optionOrders).length!==q.questions.filter(questionModel.isChoice).length)throw new Error('Backup has invalid answer order.');
-      library.activeSession.optionOrders={};for(const [key,order] of Object.entries(s.optionOrders)){const item=byId.get(key);if(!item||!questionModel.isChoice(item)||!Array.isArray(order)||order.length!==item.options.length||new Set(order).size!==order.length||Array.from(order).some(i=>!Number.isInteger(i)||i<0||i>=item.options.length))throw new Error('Backup has invalid answer order.');Object.defineProperty(library.activeSession.optionOrders,key,{value:[...order],enumerable:true,writable:true,configurable:true});}
+      if(!s.optionOrders||typeof s.optionOrders!=='object'||Array.isArray(s.optionOrders)||Object.keys(s.optionOrders).length!==s.questionIds.filter(id=>questionModel.isChoice(byId.get(id))).length)throw new Error('Backup has invalid answer order.');
+      validated.optionOrders={};for(const [key,order] of Object.entries(s.optionOrders)){const item=byId.get(key);if(!item||!questionModel.isChoice(item)||!Array.isArray(order)||order.length!==item.options.length||new Set(order).size!==order.length||Array.from(order).some(i=>!Number.isInteger(i)||i<0||i>=item.options.length))throw new Error('Backup has invalid answer order.');Object.defineProperty(validated.optionOrders,key,{value:[...order],enumerable:true,writable:true,configurable:true});}
     }
-    if(s.sourceAttemptId!==undefined){if(typeof s.sourceAttemptId!=='string')throw new Error('Backup has an invalid practice source.');library.activeSession.sourceAttemptId=s.sourceAttemptId;}
-    if(s.flaggedQuestionIds!==undefined){if(!Array.isArray(s.flaggedQuestionIds)||new Set(s.flaggedQuestionIds).size!==s.flaggedQuestionIds.length||Array.from(s.flaggedQuestionIds).some(id=>!questionIds.has(id)))throw new Error('Backup has invalid review flags.');library.activeSession.flaggedQuestionIds=[...s.flaggedQuestionIds];}
-    if(s.timing!==undefined)library.activeSession.timing=timing.validate(s.timing,s.questionIds);
-    if(s.practice!==undefined)library.activeSession.practice=practice.validate(s.practice);
+    if(s.sourceAttemptId!==undefined){if(typeof s.sourceAttemptId!=='string')throw new Error('Backup has an invalid practice source.');validated.sourceAttemptId=s.sourceAttemptId;}
+    if(retryScopes)validated.retryScopes=retryScopes;
+    if(s.flaggedQuestionIds!==undefined){if(!Array.isArray(s.flaggedQuestionIds)||new Set(s.flaggedQuestionIds).size!==s.flaggedQuestionIds.length||Array.from(s.flaggedQuestionIds).some(id=>!questionIds.has(id)))throw new Error('Backup has invalid review flags.');validated.flaggedQuestionIds=[...s.flaggedQuestionIds];}
+    if(s.questionNotes!==undefined){
+      if(s.practice?.allowNotes!==true)throw new Error('Backup contains invalid question notes.');
+      validated.questionNotes=practice.validateNotes(s.questionNotes,s.questionIds.length);
+    }
+    if(s.timing!==undefined)validated.timing=timing.validate(s.timing,s.questionIds);
+    if(s.practice!==undefined)validated.practice=practice.validate(s.practice);
     if(s.checkedQuestionIds!==undefined){
       if(s.practice?.feedback!=='instant'||!Array.isArray(s.checkedQuestionIds)||checkedIds.size!==s.checkedQuestionIds.length||Array.from(s.checkedQuestionIds).some(id=>!questionIds.has(id)||!questionModel.validAnswer(byId.get(id),answers[id])))throw new Error('Backup has invalid checked answers.');
-      library.activeSession.checkedQuestionIds=[...s.checkedQuestionIds];
+      validated.checkedQuestionIds=[...s.checkedQuestionIds];
     }
-    if(s.practice?.feedback==='instant'&&(!s.checkedQuestionIds||q.questions.some(item=>questionModel.typeOf(item).selection==='single'&&questionModel.validAnswer(item,answers[item.id])&&!checkedIds.has(item.id))))throw new Error('Backup has inconsistent instant feedback.');
-    if(s.selfCorrectedIndices!==undefined){const ordered=s.questionIds.map(id=>byId.get(id)),corrections=questionModel.selfCorrectionIndices(s.selfCorrectedIndices,ordered,s.questionIds.map(id=>answers[id]));if(s.practice?.feedback!=='instant'||corrections.some(i=>!checkedIds.has(s.questionIds[i])))throw new Error('Backup contains unchecked written-answer corrections.');library.activeSession.selfCorrectedIndices=corrections;}
+    if(s.practice?.feedback==='instant'&&(!s.checkedQuestionIds||q.questions.some(item=>practice.autoCheck(s.practice,item)&&questionModel.validAnswer(item,answers[item.id])&&!checkedIds.has(item.id))))throw new Error('Backup has inconsistent instant feedback.');
+    if(s.selfCorrectedIndices!==undefined){const ordered=s.questionIds.map(id=>byId.get(id)),corrections=questionModel.selfCorrectionIndices(s.selfCorrectedIndices,ordered,s.questionIds.map(id=>answers[id]));if(s.practice?.feedback!=='instant'||corrections.some(i=>!checkedIds.has(s.questionIds[i])))throw new Error('Backup contains unchecked written-answer corrections.');validated.selfCorrectedIndices=corrections;}
+    if(s.id!==undefined)validated.id=checkedID(s.id);
+    return validated;
+  }
+  if(raw.activeSession)library.activeSession=validateSession(raw.activeSession);
+  if(raw.pausedSessions!==undefined){
+    if(!Array.isArray(raw.pausedSessions))throw new Error('Backup contains invalid paused attempts.');
+    library.pausedSessions=Array.from(raw.pausedSessions,validateSession);
+    const keys=[library.activeSession,...library.pausedSessions].filter(Boolean).map(sessionKey);
+    if(new Set(keys).size!==keys.length||library.pausedSessions.some(s=>s.timing?.runningSince!=null))throw new Error('Backup contains invalid paused attempts.');
   }
   if(raw.dailyReview!==undefined)library.dailyReview=dailyReview.validate(raw.dailyReview,library);
   if(raw.mistakeNotebook!==undefined)library.mistakeNotebook=notebook.validate(raw.mistakeNotebook,question);
@@ -269,22 +366,51 @@ function importPacks(data, packs, target) {
   const imports=[];
   for (const p of packs) {
     const place=planDestination(planned,target,p);commitDestination(planned,place);
-    imports.push({p,target:{courseId:place.course.id,unitId:place.unit.id},questions:p.questions.map((q,i)=>({...question(q,i),id:id()}))});
+    const sections = p.sections === undefined ? undefined : modes.sectionDefinitions(p.sections, p.questions.length);
+    imports.push({p,sections,target:{courseId:place.course.id,unitId:place.unit.id},questions:p.questions.map((q,i)=>({...question(q,i),id:id()}))});
   }
   for(const course of planned.courses)if(!data.courses.some(c=>c.id===course.id))data.courses.push({...course,units:[]});
   for(const course of planned.courses){const actual=data.courses.find(c=>c.id===course.id);for(const unit of course.units)if(!actual.units.some(u=>u.id===unit.id))actual.units.push({...unit,quizzes:[]});}
-  for(const {p,target:place,questions} of imports){
+  for(const {p,sections,target:place,questions} of imports){
     const {unit}=planDestination(data,place);
     let title = p.title, suffix = 2;
     while (unit.quizzes.some(q => q.title === title)) {
       const ending=` (${suffix++})`;
       title = `${p.title.slice(0,200-ending.length).trimEnd()}${ending}`;
     }
-    unit.quizzes.push({ id:id(), title, questions, ...(p.reference?{reference:aids.reference(p.reference,questions.length)}:{}), createdAt:new Date().toISOString() });
+    unit.quizzes.push({ id:id(), title, questions, ...(sections ? {sections} : {}), ...(p.reference?{reference:aids.reference(p.reference,questions.length)}:{}), createdAt:new Date().toISOString() });
   }
 }
-function mutate(data, action, now=Date.now()) {
+function validSectionPlan(quiz,exam){
+  return quiz.questions.length===exam.count&&(!quiz.sections||(quiz.sections.length===exam.sections.length&&
+    quiz.sections.every((section,i)=>section.title===exam.sections[i].title&&section.count===exam.sections[i].count)));
+}
+function shuffleRange(items,start,end){
+  for(let i=end-1;i>start;i--){
+    const j=start+Math.floor(Math.random()*(i-start+1));
+    [items[i],items[j]]=[items[j],items[i]];
+  }
+}
+function advanceSection(session,when,nextPosition){
+  const exam=session.exam;
+  timing.settle(session,when);
+  exam.sectionIndex++;
+  session.position=nextPosition;
+  exam.waiting=exam.transition==='manual';
+  exam.deadlineAt=exam.waiting?null:when+modes.sectionMillis(exam.sections[exam.sectionIndex].minutes);
+  if(exam.waiting&&session.timing)session.timing.runningSince=null;
+}
+function mutateCurrent(data, action, now=Date.now()) {
   if (!action || typeof action.type !== 'string') throw new Error('Invalid action.');
+  const session=data.activeSession,examState=session?.exam,deadline=examState?.deadlineAt;
+  if(['answer','checkAnswer','position','flag','note','confidence'].includes(action.type)||action.type==='selfReview'&&action.source?.source==='quiz'){
+    if(deadline!=null&&now>=deadline)throw new Error('Time is up.');
+    if(examState?.sections){
+      const {start,end}=modes.sectionRange(examState);
+      const position=action.type==='position'?action.position:action.type==='selfReview'?session.position:session.questionIds.indexOf(action.questionId);
+      if(examState.waiting||position<start||position>=end)throw new Error('This question is outside the active section.');
+    }
+  }
   if(action.type==='selfReview'){
     const effect=writtenReview.mutate(data,action);
     if(effect.source==='quiz')timing.settle(data.activeSession,now);
@@ -323,16 +449,18 @@ function mutate(data, action, now=Date.now()) {
     case 'createUnit': if (!course) throw new Error('Course not found.'); course.units.push({id:id(),title:text(action.title,'Unit title'),quizzes:[]}); break;
     case 'saveQuiz': {
       if(action.quizId&&(!found||!unit||found.unit.id!==unit.id))throw new Error('Quiz not found.');
-      if(action.quizId&&data.activeSession?.quizId===action.quizId)throw new Error('Finish or discard this quiz attempt before editing it.');
+      if(action.quizId&&sessions(data).some(s=>s.quizId===action.quizId))throw new Error('Finish or discard this quiz attempt before editing it.');
       if (!Array.isArray(action.questions) || !action.questions.length || action.questions.length > 10000) throw new Error('Add at least one question (up to 10,000).');
       const questions = Array.from(action.questions,(q,i)=>({...question(q,i),id:id()}));
       const reference=aids.reference(action.reference,questions.length);
       const title=text(action.title,'Quiz title');
       const place=planDestination(data,action.quizId?{courseId:course.id,unitId:unit.id}:action.target||{courseId:action.courseId,unitId:action.unitId});
-      const portable={course:place.course.title,unit:place.unit.title,title,...(reference?{reference}:{}),questions:questions.map(({id,...q})=>q)};
+      const sections=modes.retainedSections(found?.quiz,action.questions);
+      const portable=portableQuiz({...place,quiz:{title,reference,sections,questions}});
       if (Buffer.byteLength(JSON.stringify(portable,null,2))>19*1024*1024) throw new Error('Keep a quiz below 19 MB so it can be exported and imported. Use smaller images or split it into quizzes.');
       if (action.quizId) {
         dailyReview.remapQuiz(data,found.quiz.questions,questions);
+        if(!sections)delete found.quiz.sections;
         found.quiz.title = title; found.quiz.questions = questions;if(reference)found.quiz.reference=reference;else delete found.quiz.reference;
       } else {commitDestination(data,place);place.unit.quizzes.push({id:id(),title,questions,...(reference?{reference}:{}),createdAt:new Date().toISOString()});}
       break;
@@ -356,35 +484,80 @@ function mutate(data, action, now=Date.now()) {
       else if (unit) { removed=unit.quizzes.map(q=>q.id); course.units=course.units.filter(u=>u.id!==unit.id); }
       else if (course) { removed=course.units.flatMap(u=>u.quizzes.map(q=>q.id)); data.courses=data.courses.filter(c=>c.id!==course.id); }
       else throw new Error('Item not found.');
+      if(data.pausedSessions)data.pausedSessions=data.pausedSessions.filter(s=>!removed.includes(s.quizId));
       data.attempts=data.attempts.filter(a=>!removed.includes(a.quizId));
       if (removed.includes(data.activeSession?.quizId)) data.activeSession=null;
       break;
     }
-    case 'start':case 'startMissed': {
-      const source=action.type==='startMissed'?data.attempts.find(a=>a.id===action.attemptId):null;
-      const quiz=action.type==='startMissed'?(source?practice.sessionQuiz(data,{quizId:source.quizId,sourceAttemptId:source.id}):null):found?.quiz;
+    case 'start':case 'startMissed':case 'startRetry':case 'startMixed':case 'startCombined': {
+      if (data.activeSession) throw new Error('Resume or discard your unfinished quiz first.');
+      const fromResult=['startMissed','startRetry'].includes(action.type);
+      const source=fromResult?data.attempts.find(a=>a.id===action.attemptId):null;
+      const retryScopes=action.type==='startRetry'?practice.validateScopes(action.scopes):undefined;
+      let quiz=found?.quiz;
+      if(action.type==='startCombined'){
+        const plan=composer.plan(data,action.sources);
+        quiz=modes.mixQuiz('@combined',text(action.title,'Quiz title'),plan.selected);
+        quiz.mixed.combined=true;
+      }
+      if(action.type==='startMixed'){
+        const plan=modes.mixPlan(data,action.courseId,action.unitIds,action.count);
+        if(!plan.selected.length)throw new Error('No questions in the selected units.');
+        quiz=modes.mixQuiz(course.id,course.title,plan.selected);
+      }
+      if(fromResult){
+        if(!source)throw new Error('Completed quiz not found. Open it from History again.');
+        const session={quizId:source.quizId,sourceAttemptId:source.id,retryScopes};
+        if(retryScopes){
+          const groups=practice.reviewGroups(source,data.savedQuestions?.items);
+          session.questionIds=practice.selectedIndices(groups,retryScopes).map(index=>source.questions[index].id);
+          if(!session.questionIds.length)throw new Error('No questions match these groups.');
+        }
+        quiz=practice.sessionQuiz(data,session);
+      }
       if(!quiz||!quiz.questions.length)throw new Error(action.type==='startMissed'?'No missed questions to practice.':'Quiz not found or empty.');
       if(quiz.questions.some(q=>typeof q.id!=='string'||!q.id)||new Set(quiz.questions.map(q=>q.id)).size!==quiz.questions.length)throw new Error('These historical questions have invalid IDs. Import them as a new quiz to practice.');
-      if (data.activeSession) throw new Error('Resume or discard your unfinished quiz first.');
-      const options=action.practice===undefined?undefined:practice.validate(action.practice);
-      const questionIds=quiz.questions.map(q=>q.id);
-      if (action.shuffle) for (let i=questionIds.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [questionIds[i],questionIds[j]]=[questionIds[j],questionIds[i]]; }
-      const optionOrders=options?.shuffleAnswers?Object.fromEntries(quiz.questions.filter(questionModel.isChoice).map(q=>{const order=q.options.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return [q.id,order];})):null;
-      data.activeSession={quizId:quiz.id,questionIds,answers:{},position:0,startedAt:new Date(now).toISOString(),...(optionOrders?{optionOrders}:{}),...(source?{sourceAttemptId:source.id}:{}),...(options?{practice:options,...(options.feedback==='instant'?{checkedQuestionIds:[]}: {})}:{})};timing.begin(data.activeSession,now);break;
+      let options=action.practice===undefined?undefined:practice.validate(action.practice);
+      const exam=action.exam===undefined?undefined:modes.examOptions(action.exam,quiz.questions.length);
+      if(exam?.sections&&(action.type!=='start'||!validSectionPlan(quiz,exam)))throw new Error('Choose sections that match this quiz.');
+      if(exam)options={...practice.defaults,...options,feedback:'review'};
+      let questionIds=quiz.questions.map(q=>q.id);
+      if(action.shuffle){
+        let start=0;
+        for(const {count} of exam?.sections||[{count:questionIds.length}]){
+          shuffleRange(questionIds,start,start+count);
+          start+=count;
+        }
+      }
+      if(exam)questionIds=questionIds.slice(0,exam.count);
+      const byId=new Map(quiz.questions.map(q=>[q.id,q])),selected=questionIds.map(id=>byId.get(id));
+      const optionOrders=options?.shuffleAnswers?Object.fromEntries(selected.filter(questionModel.isChoice).map(q=>{const order=q.options.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return [q.id,order];})):null;
+      const session={id:id(),quizId:quiz.id,questionIds,answers:{},position:0,startedAt:new Date(now).toISOString(),...(optionOrders?{optionOrders}:{}),...(source?{sourceAttemptId:source.id}:{}),...(retryScopes?{retryScopes}:{}),...(options?{practice:options,...(options.feedback==='instant'?{checkedQuestionIds:[]}: {})}:{})};
+      if(exam)session.exam={...exam,...(exam.sections?{sectionIndex:0,waiting:false}:{}),deadlineAt:now+modes.sectionMillis(exam.sections?.[0].minutes??exam.minutes)};
+      const mixed=quiz.mixed||source?.mixed;
+      if(mixed){
+        const sourceQuestions=source?.questions??quiz.questions;
+        const origins=new Map(sourceQuestions.map((q,index)=>[q.id,mixed.quizIds[index]]));
+        session.mixed={courseId:mixed.courseId,...(mixed.combined?{combined:true}:{}),quizIds:questionIds.map(id=>origins.get(id))};
+        if(quiz.mixed){session.mixedQuestions=selected;session.mixedTitle=quiz.title;}
+      }
+      timing.begin(session,now);
+      data.activeSession=session;
+      break;
     }
     case 'answer': {
       const s=data.activeSession; if (!s) throw new Error('No quiz in progress.');
       const q=practice.sessionQuiz(data,s).questions.find(q=>q.id===action.questionId);
-      if (!q || !questionModel.validAnswer(q,action.answer,true)) throw new Error('Invalid answer.');
+      if (!q || !s.questionIds.includes(q.id) || !questionModel.validAnswer(q,action.answer,true)) throw new Error('Invalid answer.');
       if(s.checkedQuestionIds?.includes(q.id))throw new Error('This answer is already checked. Start a new attempt to try again.');
       timing.settle(s,now);
       s.answers[q.id]=structuredClone(action.answer);
-      if(s.practice?.feedback==='instant'&&questionModel.typeOf(q).selection==='single')s.checkedQuestionIds.push(q.id);
+      if(practice.autoCheck(s.practice,q))s.checkedQuestionIds.push(q.id);
       break;
     }
     case 'checkAnswer': {
       const s=data.activeSession,q=s&&practice.sessionQuiz(data,s).questions.find(q=>q.id===action.questionId);
-      if(!s||s.practice?.feedback!=='instant'||!q||!questionModel.validAnswer(q,s.answers[q.id]))throw new Error('Select an answer before checking it.');
+      if(!s||s.practice?.feedback!=='instant'||!q||!s.questionIds.includes(q.id)||!questionModel.validAnswer(q,s.answers[q.id]))throw new Error('Select an answer before checking it.');
       timing.settle(s,now);if(!s.checkedQuestionIds.includes(q.id))s.checkedQuestionIds.push(q.id);break;
     }
     case 'position': {
@@ -397,23 +570,90 @@ function mutate(data, action, now=Date.now()) {
       if(!s||s.practice?.allowFlags===false||!s.questionIds.includes(action.questionId))throw new Error('Flag a question in this attempt.');
       timing.settle(s,now);const flags=s.flaggedQuestionIds||[];s.flaggedQuestionIds=flags.includes(action.questionId)?flags.filter(id=>id!==action.questionId):[...flags,action.questionId];break;
     }
+    case 'note': {
+      const session=data.activeSession;
+      if(session?.practice?.allowNotes!==true||session.questionIds[session.position]!==action.questionId)throw new Error('Open a question with notes enabled.');
+      const text=practice.noteText(action.text);
+      timing.settle(session,now);
+      if(text)(session.questionNotes??={})[session.position]=text;
+      else if(session.questionNotes){
+        delete session.questionNotes[session.position];
+        if(!Object.keys(session.questionNotes).length)delete session.questionNotes;
+      }
+      break;
+    }
+    case 'confidence': {
+      const s=data.activeSession;
+      if(!s?.practice?.trackConfidence||s.questionIds[s.position]!==action.questionId||
+        s.checkedQuestionIds?.includes(action.questionId)||typeof action.value!=='string'||!Object.hasOwn(modes.confidence,action.value))throw new Error('Choose confidence before checking this answer.');
+      timing.settle(s,now);
+      (s.confidence??={})[s.position]=action.value;
+      break;
+    }
+    case 'nextSection':
+    case 'beginSection': {
+      if(!examState?.sections||examState.sectionIndex!==action.sectionIndex)throw new Error('This section is no longer current.');
+      if(action.type==='beginSection'){
+        if(!examState.waiting)throw new Error('This section has already started.');
+        examState.waiting=false;
+        examState.deadlineAt=now+modes.sectionMillis(examState.sections[examState.sectionIndex].minutes);
+        if(session.timing)session.timing.runningSince=now;
+      }else{
+        if(examState.waiting||now>=deadline||examState.sectionIndex===examState.sections.length-1)throw new Error('This section cannot be advanced.');
+        advanceSection(session,now,modes.sectionRange(examState).end);
+      }
+      break;
+    }
     case 'resume': {
       const s=data.activeSession;if(!s)throw new Error('No quiz in progress.');
+      if(s.exam&&(s.exam.waiting||now>=s.exam.deadlineAt))break;
       if(!s.timing)timing.begin(s,now,true);else if(s.timing.runningSince===null)s.timing.runningSince=now;
       break;
     }
-    case 'pause':timing.settle(data.activeSession,now);if(data.activeSession?.timing)data.activeSession.timing.runningSince=null;break;
-    case 'tick':timing.settle(data.activeSession,now);break;
+    case 'pause':timing.settle(data.activeSession,Math.min(now,deadline??now));if(data.activeSession?.timing)data.activeSession.timing.runningSince=null;break;
+    case 'tick':timing.settle(data.activeSession,Math.min(now,deadline??now));break;
     case 'discard': data.activeSession=null; break;
     case 'finish': {
       const s=data.activeSession; if (!s) throw new Error('No quiz in progress.');
+      if(action.deadlineAt!==undefined&&(deadline==null||action.deadlineAt!==deadline||now<deadline))throw new Error('This exam has not expired.');
+      if(examState?.sections){
+        if(examState.waiting)throw new Error('Begin the next section first.');
+        const last=examState.sections.length-1;
+        if(action.deadlineAt===undefined&&examState.sectionIndex!==last)throw new Error('Finish the current section first.');
+        let end=modes.sectionRange(examState).end;
+        while(examState.sectionIndex<last&&now>=examState.deadlineAt){
+          advanceSection(s,examState.deadlineAt,end);
+          if(examState.waiting)return data;
+          end+=examState.sections[examState.sectionIndex].count;
+        }
+        if(action.deadlineAt!==undefined&&now<examState.deadlineAt)return data;
+      }
       const q=practice.sessionQuiz(data,s);
       const byId=new Map(q.questions.map(item=>[item.id,item])),questions=s.questionIds.map(key=>byId.get(key)),checked=new Set(s.checkedQuestionIds);
-      if (questions.some(item=>!item||!questionModel.validAnswer(item,s.answers[item.id]))) throw new Error('Answer every question before finishing.');
+      if (questions.some(item=>!item||!s.exam&&!questionModel.validAnswer(item,s.answers[item.id]))) throw new Error('Answer every question before finishing.');
       if(s.practice?.feedback==='instant'&&s.questionIds.some(key=>!checked.has(key)))throw new Error('Check every answer before finishing.');
-      timing.settle(s,now);
-      const answers=s.questionIds.map(key=>s.answers[key]);
-      data.attempts.push({id:id(),quizId:q.id,title:q.title,questions:structuredClone(questions),...(aids.remap(q.reference,q.questions,questions)?{reference:aids.remap(q.reference,q.questions,questions)}:{}),answers:structuredClone(answers),...(s.selfCorrectedIndices?{selfCorrectedIndices:[...s.selfCorrectedIndices]}:{}),score:questions.filter((q,i)=>questionModel.reviewedCorrect(q,answers[i],s.selfCorrectedIndices?.includes(i))).length,total:questions.length,completedAt:new Date(now).toISOString(),elapsedSeconds:s.timing?Math.round(s.timing.elapsedMs/1000):Math.max(0,Math.round((now-Date.parse(s.startedAt))/1000)),...timing.attemptFields(s),...(s.practice?{practice:{...s.practice}}:{}),...(s.sourceAttemptId?{missedOnly:true}:{})});
+      const completed=Math.min(now,s.exam?.deadlineAt??now);
+      timing.settle(s,completed);
+      const answers=questions.map(q=>questionModel.validAnswer(q,s.answers[q.id])?s.answers[q.id]:null);
+      const confidence=Object.fromEntries(Object.entries(s.confidence||{}).filter(([index])=>answers[index]!==null));
+      const flags=new Set(s.flaggedQuestionIds);
+      const flaggedIndices=s.questionIds.flatMap((key,index)=>flags.has(key)?[index]:[]);
+      const scope=questions.length<q.questions.length?'focused':practice.retryScope(s,data.attempts.find(attempt=>attempt.id===s.sourceAttemptId));
+      const reference=aids.remap(q.reference,q.questions,questions);
+      data.attempts.push({
+        id:id(),quizId:q.id,title:q.title,questions:structuredClone(questions),...(reference?{reference}:{}),
+        answers:structuredClone(answers),...(s.selfCorrectedIndices?{selfCorrectedIndices:[...s.selfCorrectedIndices]}:{}),
+        ...(flaggedIndices.length?{flaggedIndices}:{}),...(s.questionNotes?{questionNotes:{...s.questionNotes}}:{}),
+        ...(s.retryScopes?{retryScopes:[...s.retryScopes]}:{}),
+        ...(Object.keys(confidence).length?{confidence}:{}),
+        ...(s.mixed?{mixed:structuredClone(s.mixed)}:{}),
+        ...(s.exam?{exam:{...s.exam,expired:now>=s.exam.deadlineAt}}:{}),
+        score:questions.filter((q,i)=>questionModel.reviewedCorrect(q,answers[i],s.selfCorrectedIndices?.includes(i))).length,
+        total:questions.length,completedAt:new Date(completed).toISOString(),
+        elapsedSeconds:s.timing?Math.round(s.timing.elapsedMs/1000):Math.max(0,Math.round((completed-Date.parse(s.startedAt))/1000)),
+        ...timing.attemptFields(s),...(s.practice?{practice:{...s.practice}}:{}),
+        ...(scope==='missed'?{missedOnly:true}:scope==='focused'?{focusedOnly:true}:{})
+      });
       data.activeSession=null; break;
     }
     default: throw new Error('Unknown action.');
@@ -421,4 +661,67 @@ function mutate(data, action, now=Date.now()) {
   if(['saveQuiz','delete'].includes(action.type))dailyReview.reconcile(data);
   return data;
 }
-module.exports = { id, COLORS, question, parseCSV, parseImport, exportQuiz, emptyLibrary, validateLibrary, findQuiz, importPacks, mutate, ...questionModel };
+
+function sessions(data) {
+  return [data.activeSession,...(data.pausedSessions||[])].filter(Boolean);
+}
+function sessionKey(session) {
+  return session.id || session.quizId + '/' + session.startedAt;
+}
+function pauseSession(session,now) {
+  timing.settle(session,Math.min(now,session.exam?.deadlineAt??now));
+  if(session.timing)session.timing.runningSince=null;
+}
+function mutate(data,action,now=Date.now()) {
+  if(action?.sessionId!==undefined&&sessionKey(data.activeSession||{})!==action.sessionId)throw new Error('This attempt is no longer open.');
+  if(['start','startMissed','startRetry','startMixed','startCombined'].includes(action?.type)){
+    // Build and validate the replacement before parking the current attempt.
+    const next={...data,activeSession:null};
+    mutateCurrent(next,action,now);
+    if(data.activeSession){
+      pauseSession(data.activeSession,now);
+      next.pausedSessions=[...(data.pausedSessions||[]),data.activeSession];
+    }
+    Object.assign(data,next);
+    return data;
+  }
+  if(action?.type==='resumeSession'){
+    const target=(data.pausedSessions||[]).find(s=>sessionKey(s)===action.id);
+    if(!target)throw new Error('Saved attempt not found.');
+    const paused=data.pausedSessions.filter(s=>s!==target);
+    if(data.activeSession){pauseSession(data.activeSession,now);paused.push(data.activeSession);}
+    data.pausedSessions=paused;
+    data.activeSession=target;
+    mutateCurrent(data,{type:'resume'},now);
+    return data;
+  }
+  if(action?.type==='discardSession'){
+    if(data.activeSession&&sessionKey(data.activeSession)===action.id)data.activeSession=null;
+    else{
+      if(!(data.pausedSessions||[]).some(s=>sessionKey(s)===action.id))throw new Error('Saved attempt not found.');
+      data.pausedSessions=data.pausedSessions.filter(s=>sessionKey(s)!==action.id);
+    }
+    return data;
+  }
+  return mutateCurrent(data,action,now);
+}
+
+function expireExams(data,now=Date.now()) {
+  let changed=false,attemptId=null;
+  for(const session of sessions(data)){
+    const deadline=session.exam?.deadlineAt;
+    if(deadline==null||deadline>now)continue;
+    const current=data.activeSession===session;
+    const temporary={...data,activeSession:session};
+    mutateCurrent(temporary,{type:'finish',deadlineAt:deadline},now);
+    data.attempts=temporary.attempts;
+    if(current){
+      data.activeSession=temporary.activeSession;
+      if(!temporary.activeSession)attemptId=data.attempts.at(-1).id;
+    }else if(!temporary.activeSession)data.pausedSessions=data.pausedSessions.filter(item=>item!==session);
+    else pauseSession(temporary.activeSession,now);
+    changed=true;
+  }
+  return {changed,attemptId};
+}
+module.exports = { expireExams, sessions, sessionKey, id, COLORS, question, parseCSV, parseImport, exportQuiz, emptyLibrary, validateLibrary, findQuiz, importPacks, mutate, ...questionModel };
