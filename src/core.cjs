@@ -13,6 +13,7 @@ const organization=require('./library-organization.cjs');
 const notebook=require('./mistake-notebook.cjs');
 const savedQuestions=require('./saved-questions.cjs');
 const dailyReview = require('./ui/daily-review.js');
+const learningLoop = require('./learning-loop.cjs');
 const id = () => randomUUID();
 const COLORS = ['sage', 'peach', 'lavender', 'blue', 'sand'];
 const MAX_IMPORT_BYTES=20*1024*1024;
@@ -312,6 +313,7 @@ function validateLibrary(raw) {
       if(s.practice?.allowNotes!==true)throw new Error('Backup contains invalid question notes.');
       validated.questionNotes=practice.validateNotes(s.questionNotes,s.questionIds.length);
     }
+    if(s.loopProcessed!==undefined){if(!Array.isArray(s.loopProcessed)||new Set(s.loopProcessed).size!==s.loopProcessed.length||s.loopProcessed.some(id=>!questionIds.has(id)))throw new Error('Invalid Learning Loop progress.');validated.loopProcessed=[...s.loopProcessed];}
     if(s.timing!==undefined)validated.timing=timing.validate(s.timing,s.questionIds);
     if(s.practice!==undefined)validated.practice=practice.validate(s.practice);
     if(s.checkedQuestionIds!==undefined){
@@ -330,6 +332,7 @@ function validateLibrary(raw) {
     const keys=[library.activeSession,...library.pausedSessions].filter(Boolean).map(sessionKey);
     if(new Set(keys).size!==keys.length||library.pausedSessions.some(s=>s.timing?.runningSince!=null))throw new Error('Backup contains invalid paused attempts.');
   }
+  if(raw.learningLoop!==undefined)library.learningLoop=learningLoop.validate(raw.learningLoop);
   if(raw.dailyReview!==undefined)library.dailyReview=dailyReview.validate(raw.dailyReview,library);
   if(raw.mistakeNotebook!==undefined)library.mistakeNotebook=notebook.validate(raw.mistakeNotebook,question);
   if(raw.savedQuestions!==undefined)library.savedQuestions=savedQuestions.validate(raw.savedQuestions,question);
@@ -411,6 +414,7 @@ function mutateCurrent(data, action, now=Date.now()) {
       if(examState.waiting||position<start||position>=end)throw new Error('This question is outside the active section.');
     }
   }
+  if(['loopSettings','loopCourse','loopMigrateDaily'].includes(action.type)){learningLoop.mutate(data,action,now);return data;}
   if(action.type==='selfReview'){
     const effect=writtenReview.mutate(data,action);
     if(effect.source==='quiz')timing.settle(data.activeSession,now);
@@ -489,12 +493,18 @@ function mutateCurrent(data, action, now=Date.now()) {
       if (removed.includes(data.activeSession?.quizId)) data.activeSession=null;
       break;
     }
-    case 'start':case 'startMissed':case 'startRetry':case 'startMixed':case 'startCombined': {
+    case 'start':case 'startMissed':case 'startRetry':case 'startMixed':case 'startCombined':case 'startLoop': {
       if (data.activeSession) throw new Error('Resume or discard your unfinished quiz first.');
       const fromResult=['startMissed','startRetry'].includes(action.type);
       const source=fromResult?data.attempts.find(a=>a.id===action.attemptId):null;
       const retryScopes=action.type==='startRetry'?practice.validateScopes(action.scopes):undefined;
       let quiz=found?.quiz;
+      if(action.type==='startLoop'){
+        const selected=learningLoop.batch(data,now,action.courseId);
+        if(!selected.length)throw new Error('No Learning Loop questions are available now.');
+        quiz=modes.mixQuiz('@learning','Learning Loop',selected.map(item=>({q:item.question,quiz:item.quiz})));
+        quiz.mixed.combined=true;
+      }
       if(action.type==='startCombined'){
         const plan=composer.plan(data,action.sources);
         quiz=modes.mixQuiz('@combined',text(action.title,'Quiz title'),plan.selected);
@@ -518,6 +528,22 @@ function mutateCurrent(data, action, now=Date.now()) {
       if(!quiz||!quiz.questions.length)throw new Error(action.type==='startMissed'?'No missed questions to practice.':'Quiz not found or empty.');
       if(quiz.questions.some(q=>typeof q.id!=='string'||!q.id)||new Set(quiz.questions.map(q=>q.id)).size!==quiz.questions.length)throw new Error('These historical questions have invalid IDs. Import them as a new quiz to practice.');
       let options=action.practice===undefined?undefined:practice.validate(action.practice);
+      if(action.type==='startLoop')options={...practice.defaults,feedback:'instant',learningLoop:true,trackConfidence:true,shuffleAnswers:data.learningLoop.settings.shuffle};
+      if(options?.learningLoop){
+        if(action.exam!==undefined)throw new Error('Learning Loop cannot interrupt a timed test.');
+        options={...options,feedback:'instant',trackConfidence:true};
+        const sourceIds=new Set(quiz.mixed?.quizIds||[quiz.id]);
+        const enabled=learningLoop.catalog(data).some(item=>sourceIds.has(item.quiz.id)&&data.learningLoop?.courses.some(course=>course.courseId===item.course.id&&course.mode!=='off'));
+        if(!enabled)throw new Error('Enable this course in Infinite Learning first.');
+        if(fromResult)throw new Error('Use Infinite Learning to review current scheduled questions.');
+        if(action.type!=='startLoop'){
+          let selected=learningLoop.batch(data,now,undefined,[...sourceIds]);
+          if(action.type==='startMixed')selected=selected.slice(0,action.count);
+          if(!selected.length)throw new Error('No Learning Loop questions are available now.');
+          quiz=modes.mixQuiz('@learning',quiz.title,selected.map(item=>({q:item.question,quiz:item.quiz})));
+          quiz.mixed.combined=true;
+        }
+      }
       const exam=action.exam===undefined?undefined:modes.examOptions(action.exam,quiz.questions.length);
       if(exam?.sections&&(action.type!=='start'||!validSectionPlan(quiz,exam)))throw new Error('Choose sections that match this quiz.');
       if(exam)options={...practice.defaults,...options,feedback:'review'};
@@ -553,12 +579,13 @@ function mutateCurrent(data, action, now=Date.now()) {
       timing.settle(s,now);
       s.answers[q.id]=structuredClone(action.answer);
       if(practice.autoCheck(s.practice,q))s.checkedQuestionIds.push(q.id);
+      if(s.practice?.feedback==='instant'&&s.checkedQuestionIds?.includes(q.id))learningLoop.ingestSession(data,s,practice.sessionQuiz(data,s),[s.questionIds.indexOf(q.id)],now);
       break;
     }
     case 'checkAnswer': {
       const s=data.activeSession,q=s&&practice.sessionQuiz(data,s).questions.find(q=>q.id===action.questionId);
       if(!s||s.practice?.feedback!=='instant'||!q||!s.questionIds.includes(q.id)||!questionModel.validAnswer(q,s.answers[q.id]))throw new Error('Select an answer before checking it.');
-      timing.settle(s,now);if(!s.checkedQuestionIds.includes(q.id))s.checkedQuestionIds.push(q.id);break;
+      timing.settle(s,now);if(!s.checkedQuestionIds.includes(q.id))s.checkedQuestionIds.push(q.id);learningLoop.ingestSession(data,s,practice.sessionQuiz(data,s),[s.questionIds.indexOf(q.id)],now);break;
     }
     case 'position': {
       const s=data.activeSession;
@@ -634,6 +661,7 @@ function mutateCurrent(data, action, now=Date.now()) {
       if(s.practice?.feedback==='instant'&&s.questionIds.some(key=>!checked.has(key)))throw new Error('Check every answer before finishing.');
       const completed=Math.min(now,s.exam?.deadlineAt??now);
       timing.settle(s,completed);
+      if(s.practice?.feedback!=='instant')learningLoop.ingestSession(data,s,q,s.questionIds.map((_,index)=>index),completed);
       const answers=questions.map(q=>questionModel.validAnswer(q,s.answers[q.id])?s.answers[q.id]:null);
       const confidence=Object.fromEntries(Object.entries(s.confidence||{}).filter(([index])=>answers[index]!==null));
       const flags=new Set(s.flaggedQuestionIds);
@@ -674,7 +702,7 @@ function pauseSession(session,now) {
 }
 function mutate(data,action,now=Date.now()) {
   if(action?.sessionId!==undefined&&sessionKey(data.activeSession||{})!==action.sessionId)throw new Error('This attempt is no longer open.');
-  if(['start','startMissed','startRetry','startMixed','startCombined'].includes(action?.type)){
+  if(['start','startMissed','startRetry','startMixed','startCombined','startLoop'].includes(action?.type)){
     // Build and validate the replacement before parking the current attempt.
     const next={...data,activeSession:null};
     mutateCurrent(next,action,now);
@@ -703,7 +731,10 @@ function mutate(data,action,now=Date.now()) {
     }
     return data;
   }
-  return mutateCurrent(data,action,now);
+  const observation=learningLoop.detached(data,action);
+  const result=mutateCurrent(data,action,now);
+  learningLoop.ingestDetached(data,observation,now);
+  return result;
 }
 
 function expireExams(data,now=Date.now()) {

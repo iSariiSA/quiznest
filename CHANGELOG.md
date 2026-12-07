@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Add Infinite Learning as the default dashboard, with opt-in course enrollment, due/new counts and a third Learning Loop quiz mode.
+- Use pinned MIT-licensed ts-fsrs 5.2.3 for adaptive local review schedules informed by correctness, observed active time and optional confidence/flags.
+- Feed enabled courses from all study modes while keeping Test scoring, timing and submission-only feedback unchanged.
+- Add bounded retries, separate Loop practice quotas, per-course priorities, long-term enrollment and configurable temporary graduation.
+- Preserve Daily Review and provide explicit due-date import, versioned backups, restart deduplication and atomic scheduling writes.
+- Add English/Arabic controls and synthetic core/Electron regression coverage. See [Learning Loop](docs/LEARNING_LOOP.md) for defaults, assumptions and compatibility.
+
+Learning Loop validation passed source/offline-asset/language checks, all 212 core tests and the complete 121-workflow Electron suite using isolated synthetic profiles. The 26 scheduler cases cover saturation, scoped ingestion, rollback, queue fairness, daily rollover, migration and actual FSRS trajectories. Five new desktop workflows cover enrollment, restart, native backup/restore, distinct option mapping, ordinary Test timing and due ordering, and compact Arabic settings. The production dependency audit reported zero vulnerabilities; the full audit passed the high-severity threshold with 11 moderate build-tool findings. No installer, installation, main push or release is part of this feature review.
+
 ## Quiznet v1.41.0
 
 - Keep multiple unfinished attempts, including independent attempts of the same bank, and switch between them without discarding progress.

@@ -22,13 +22,14 @@ Current release: **[Quiznet v1.37.0](https://github.com/iSariiSA/quiznest/releas
 
 ## Study your way
 
-Organize **Collections → Courses → Units → Quizzes**, create or import questions, then choose instant feedback or a test with results at the end. Home brings unfinished work and daily review together.
+Organize **Collections → Courses → Units → Quizzes**, create or import questions, then choose Test, Instant feedback or Learning Loop. Infinite Learning brings optional scheduled review and unfinished work together. [Learning Loop guide](docs/LEARNING_LOOP.md).
 
 | Study task | What Quiznet offers |
 | --- | --- |
 | Keep courses organized | Collections, editable icons and colors, pinning, manual order, and long-term/for-now course focus. Library has Cards, Names only and Details views. |
 | Work with different material | Single-answer, multiple-answer, true/false, written and matching questions; embedded images, Markdown, HTML, LaTeX math and highlighted code. |
 | Review regularly | A daily limit and Again/Hard/Good/Easy scheduling, Saved questions with course/unit/quiz filters, and focused mistake practice. |
+| Keep learning over time | Enroll courses in Infinite Learning for local FSRS scheduling, due/new counts, bounded retries, daily limits and optional temporary graduation. |
 | Learn from a result | Repeated mistakes, question timing, and Markdown reports with flags, stars, notes, and answer confidence. Retry all questions or combine focused groups. |
 | Keep several attempts | Save progress in different quizzes and switch between them from Saved attempts. |
 | Compose a comprehensive quiz | Select banks across courses, set exact counts, and sample by mistakes, flags, stars, time, ranges or imported groups. |

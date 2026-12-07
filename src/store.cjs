@@ -123,6 +123,7 @@ class Store {
     const operation=this.queue.then(async()=>{
       const active=this.data.activeSession;
       const next=action?{...this.data,activeSession:active&&copySession(active)}:structuredClone(this.data);
+      if(action&&require('./learning-loop.cjs').mayChange(this.data,action))next.learningLoop=require('./learning-loop.cjs').copyForAction(this.data,action);
       await fn(next);
       if(preserveCurrent)await writeAtomic(path.join(this.directory,`before-restore-${Date.now()}.json`),JSON.stringify(this.data));
       await this.recovery.snapshot(this.data,snapshotReason);

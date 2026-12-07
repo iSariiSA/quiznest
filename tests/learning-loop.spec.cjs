@@ -1,0 +1,171 @@
+const {test,expect,_electron:electron}=require('@playwright/test');
+const fs=require('node:fs/promises');
+const os=require('node:os');
+const path=require('node:path');
+const core=require('../src/core.cjs');
+const {defaults}=require('../src/display-preferences.cjs');
+const {readStoredLibrary}=require('./fixtures/storage.cjs');
+let app,page,profile,errors;
+async function launch(){
+  const env={...process.env,QUIZNET_TEST_DATA:profile};delete env.ELECTRON_RUN_AS_NODE;
+  app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();
+  page.on('pageerror',error=>errors.push(error.message));
+  await expect(page.getByRole('heading',{name:'Infinite Learning',exact:true})).toBeVisible();
+}
+async function enable(){
+  await page.locator('.learning-course').first().getByRole('button',{name:'Manage learning',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  await dialog.locator('[name=loopMode]').selectOption('long-term');
+  await dialog.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.locator('.learning-course').first()).toContainText('Long-term learning');
+}
+test.beforeEach(async()=>{
+  errors=[];profile=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-loop-ui-'));
+  const data=core.emptyLibrary();
+  core.importPacks(data,core.parseImport(JSON.stringify({course:'Synthetic science',title:'Loop bank',questions:[
+    {prompt:'Select the correct label.',options:['Correct label','Incorrect label','Other label'],correctAnswer:0},
+    {type:'multiple-answer',prompt:'Select both correct labels.',options:['First correct','Wrong label','Second correct'],correctAnswers:[0,2]}
+  ]})));
+  await fs.mkdir(path.join(profile,'data'));await fs.writeFile(path.join(profile,'data/library.json'),JSON.stringify(data));
+  await launch();
+});
+test.afterEach(async()=>{
+  await app?.close();
+  if(path.dirname(path.resolve(profile))!==path.resolve(os.tmpdir())||!path.basename(profile).startsWith('quiznet-loop-ui-'))throw new Error('Unexpected test profile.');
+  await fs.rm(profile,{recursive:true,force:true});
+  expect(errors).toEqual([]);
+});
+test('Infinite Learning opts in per course and restores a shuffled multi-answer Learning Loop',async()=>{
+  await expect(page.getByRole('button',{name:'Start review',exact:true})).toBeDisabled();
+  expect(readStoredLibrary(profile).learningLoop).toBeUndefined();
+  await enable();
+  await expect(page.locator('.learning-course-counts')).toContainText('2 new');
+  await page.getByRole('button',{name:'Start review',exact:true}).click();
+  await expect(page.getByRole('group',{name:'Answer confidence',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Unsure',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="0"]').click();
+  await page.getByRole('button',{name:'Check answer',exact:true}).click();
+  await expect(page.locator('.answer-feedback')).toContainText('Correct');
+  await expect.poll(()=>readStoredLibrary(profile).learningLoop.sequence).toBe(1);
+  await app.close();app=null;await launch();
+  expect(readStoredLibrary(profile).learningLoop.sequence).toBe(1);
+  await page.getByRole('button',{name:'Resume quiz',exact:true}).click();
+  await page.locator('[data-action=advance]').click();
+  await page.getByRole('button',{name:'Confident',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="2"]').click();
+  await page.locator('[data-action=answer][data-index="0"]').click();
+  await page.getByRole('button',{name:'Check answer',exact:true}).click();
+  await expect(page.locator('.answer-feedback')).toContainText('Correct');
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await expect(page.locator('.score-value')).toHaveText('100%');
+  const stored=readStoredLibrary(profile);
+  expect(stored.learningLoop.sequence).toBe(2);
+  expect(stored.learningLoop.cards[0].rating).toBe(2);
+  expect(stored.attempts[0].questions[1].correctAnswers).toEqual([0,2]);
+  const backup=path.join(profile,'loop-backup.json');
+  await app.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},backup);
+  await page.getByRole('button',{name:'Settings',exact:true}).click();
+  await page.locator('[data-action=settingsTab][data-section=data]').click();
+  await page.getByRole('button',{name:'Save backup',exact:true}).click();
+  await expect(page.locator('#toast')).toContainText('Backup saved');
+  await page.evaluate(async()=>{const d=(await window.quiznet.get()).library;await window.quiznet.change({type:'loopCourse',config:{...d.learningLoop.courses[0],mode:'off'}});});
+  await app.evaluate(({dialog},file)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});},backup);
+  await page.getByRole('button',{name:'Restore',exact:true}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Restore',exact:true}).click();
+  await expect(page.locator('#toast')).toContainText('Restored.');
+  expect(readStoredLibrary(profile).learningLoop).toEqual(stored.learningLoop);
+});
+test('Test mode keeps results and confidence hidden until a single submission schedules it',async()=>{
+  await enable();
+  await page.getByRole('button',{name:'Library',exact:true}).click();
+  await page.locator('.course-row button').click();await page.locator('[data-action=start]').click();
+  const dialog=page.getByRole('dialog');
+  await expect(dialog.locator('[name=feedback] option')).toHaveText(['Test','Instant feedback','Learning Loop']);
+  await dialog.locator('[name=feedback]').selectOption('learning');
+  await expect(dialog.locator('[data-mode=confidence]')).toBeDisabled();
+  await expect(dialog.locator('[data-mode=confidence]')).toHaveAttribute('aria-pressed','true');
+  await dialog.locator('[name=feedback]').selectOption('review');
+  await expect(dialog.locator('[data-mode=confidence]')).toBeEnabled();
+  await expect(dialog.locator('[data-mode=confidence]')).toHaveAttribute('aria-pressed','false');
+  await dialog.getByRole('button',{name:'Start quiz',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="0"]').click();
+  expect(readStoredLibrary(profile).learningLoop.sequence).toBe(0);
+  await expect(page.locator('.confidence-control')).toHaveCount(0);
+  await expect(page.locator('.answer-feedback')).toHaveCount(0);
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="2"]').click();
+  await page.locator('[data-action=answer][data-index="0"]').click();
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  await expect(page.locator('.score-value')).toHaveText('100%');
+  expect(readStoredLibrary(profile).learningLoop.sequence).toBe(2);
+});
+test('Learning Loop is a selectable mode and course opt-out excludes subsequent review',async()=>{
+  await enable();
+  await page.getByRole('button',{name:'Library',exact:true}).click();
+  await page.locator('.course-row button').click();await page.locator('[data-action=start]').click();
+  await page.getByRole('dialog').locator('[name=feedback]').selectOption('learning');
+  await page.getByRole('dialog').getByRole('button',{name:'Start quiz',exact:true}).click();
+  await expect(page.locator('.confidence-control')).toBeVisible();
+  expect(readStoredLibrary(profile).activeSession.practice.learningLoop).toBe(true);
+  await page.getByRole('button',{name:'Infinite Learning',exact:true}).click();
+  await page.locator('.learning-course').first().getByRole('button',{name:'Manage learning',exact:true}).click();
+  await page.getByRole('dialog').locator('[name=loopMode]').selectOption('off');
+  await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Start review',exact:true})).toBeDisabled();
+  await expect(page.locator('.learning-course-counts')).toContainText('0 due · 0 new');
+});
+
+test('real Test submission preserves active timings and orders wrong, hesitant and fluent reviews',async()=>{
+  await page.evaluate(async()=>{
+    const d=(await window.quiznet.get()).library,c=d.courses[0],u=c.units[0],q=u.quizzes[0];
+    await window.quiznet.change({type:'saveQuiz',courseId:c.id,unitId:u.id,quizId:q.id,title:q.title,questions:[...q.questions,{prompt:'Select the fluent answer.',options:['Fluent correct','Fluent wrong'],correctAnswer:0}]});
+  });
+  await page.reload();await enable();
+  await page.getByRole('button',{name:'Library',exact:true}).click();
+  await page.locator('.course-row button').click();await page.locator('[data-action=start]').click();
+  await page.getByRole('dialog').locator('[data-mode=confidence]').click();
+  const base=Date.now();
+  const now=async value=>{await app.evaluate((_,value)=>{Date.now=()=>value;},value);await page.evaluate(value=>{Date.now=()=>value;},value);};
+  await now(base);await page.getByRole('dialog').getByRole('button',{name:'Start quiz',exact:true}).click();
+  await now(base+3000);await page.locator('[data-action=answer][data-index="1"]').click();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await now(base+95000);await page.getByRole('button',{name:'Unsure',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="0"]').click();await page.locator('[data-action=answer][data-index="2"]').click();
+  await page.getByRole('button',{name:'Next',exact:true}).click();
+  await now(base+99000);await page.getByRole('button',{name:'Confident',exact:true}).click();
+  await page.locator('[data-action=answer][data-index="0"]').click();
+  await expect(page.locator('.answer-feedback')).toHaveCount(0);
+  expect(readStoredLibrary(profile).learningLoop.sequence).toBe(0);
+  await page.getByRole('button',{name:'Finish',exact:true}).click();
+  const stored=readStoredLibrary(profile),cards=stored.learningLoop.cards;
+  expect(stored.attempts[0].score).toBe(2);
+  expect(stored.attempts[0].questionTimesMs).toEqual([3000,92000,4000]);
+  expect(cards.map(card=>card.rating)).toEqual([1,2,3]);
+  expect(cards[0].availableAt).toBeLessThan(cards[1].availableAt);
+  expect(cards[1].availableAt).toBeLessThan(cards[2].availableAt);
+  expect(stored.learningLoop.days).toEqual([]);
+});
+test('Arabic dashboard and settings mirror controls at compact size',async()=>{
+  await app.close();app=null;
+  await fs.writeFile(path.join(profile,'display.json'),JSON.stringify({...defaults(),language:'ar'}));
+  const env={...process.env,QUIZNET_TEST_DATA:profile};delete env.ELECTRON_RUN_AS_NODE;
+  app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();
+  page.on('pageerror',error=>errors.push(error.message));
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({width:800,height:680}));
+  await expect(page.getByRole('heading',{name:'التعلّم المستمر',exact:true})).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+  await page.locator('[data-action=loopCourse]').click();
+  await page.locator('[name=loopMode]').selectOption('temporary');
+  await page.getByRole('dialog').getByRole('button',{name:'حفظ',exact:true}).click();
+  await page.locator('[data-action=loopSettings]').click();
+  await expect(page.locator('#learning-settings')).toBeVisible();
+  expect(await page.locator('#main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  await page.locator('[name=newLimit]').fill('7');
+  await page.locator('[name=confidenceInfluence]').uncheck();
+  await page.getByRole('button',{name:'حفظ إعدادات التعلّم',exact:true}).click();
+  await expect(page.locator('#toast')).toContainText('تم حفظ إعدادات التعلّم.');
+  expect(readStoredLibrary(profile).learningLoop.settings.newLimit).toBe(7);
+  expect(readStoredLibrary(profile).learningLoop.settings.confidenceInfluence).toBe(false);
+  const output=test.info().outputPath('learning-ar.png');await fs.mkdir(path.dirname(output),{recursive:true});
+  await fs.writeFile(output,Buffer.from(await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64')),'base64'));
+});

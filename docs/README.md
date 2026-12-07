@@ -8,6 +8,7 @@ Current app baseline: **[Quiznet v1.37.0](https://github.com/iSariiSA/quiznest/r
 | --- | --- |
 | [Get started](../README.md#get-started) | Install the Windows app, try the ten-question tour and add your material. |
 | [Study guide](USER_GUIDE.md) | Home, collections, course focus, quiz/review workflows, appearance, language, hints, references, self-correction and recovery. |
+| [Learning Loop](LEARNING_LOOP.md) | Infinite Learning, FSRS scheduling, enrollment, practice quotas, observed signals, legacy progress and calibration limits. |
 | [Import formats](IMPORT_FORMATS.md) | JSON/CSV, all five question types, media, Markdown, HTML, code and examples. |
 | [Limits and stability](LIMITS.md) | Field/file limits, tested workloads and failure/recovery behavior. |
 | [Update checking](UPDATE_CHECKING.md) | Optional GitHub checks, privacy, reminders and manual installation. |

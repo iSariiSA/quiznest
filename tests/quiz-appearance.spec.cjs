@@ -1,6 +1,6 @@
 const {test,expect,_electron:electron}=require('@playwright/test'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path'),core=require('../src/core.cjs');
 let app,page,dir,file,original,errors;
-async function launch(){const env={...process.env,QUIZNET_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE;app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await page.getByRole('heading',{name:'Home',exact:true}).waitFor();}
+async function launch(){const env={...process.env,QUIZNET_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE;app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));await page.getByRole('heading',{name:'Infinite Learning',exact:true}).waitFor();}
 async function openAppearance(){await page.getByRole('button',{name:'Settings',exact:true}).click();await page.getByRole('button',{name:'Appearance settings',exact:true}).click();await group('Quiz');}
 async function group(name){const tab=page.getByRole('navigation',{name:'Appearance categories',exact:true}).getByRole('button',{name:name==='Question markers'?'Quiz':name,exact:true});await tab.click();await expect(tab).toHaveAttribute('aria-pressed','true');}
 async function choice(key,value){await page.locator('#qa-'+key).selectOption(String(value));await expect(page.locator('#qa-'+key)).toHaveValue(String(value));}
@@ -29,7 +29,7 @@ test('large-text preset, independent resets, rejected input and enlarged narrow 
 });
 
 test('Appearance consolidates categories and real-size interactive previews cannot alter study files or drafts',async()=>{
- await openAppearance();await expect(page.locator('.settings-tab')).toHaveCount(7);await expect(page.getByRole('button',{name:'Quiz appearance settings',exact:true})).toHaveCount(0);
+ await openAppearance();await expect(page.locator('.settings-tab')).toHaveCount(8);await expect(page.getByRole('button',{name:'Quiz appearance settings',exact:true})).toHaveCount(0);
  const preview=page.locator('.appearance-preview-canvas');await expect(preview.locator('.quiz-header')).toBeVisible();await expect(preview.locator('.question-panel')).toBeVisible();await expect(preview.locator('.answer-option')).toHaveCount(4);
  await preview.locator('.answer-option').nth(2).click();await expect(preview.locator('.answer-option.chosen')).toHaveCount(1);await preview.getByRole('button',{name:'Flag for review',exact:true}).click();await expect(preview.locator('.question-square.current .flag-dot')).toBeVisible();await preview.getByLabel('Go to question',{exact:true}).selectOption('4');await expect(preview.locator('.question-square.current')).toHaveText('5');
  await choice('markerShape','circle');await choice('markerSize',40);await preview.locator('.question-squares').evaluate(element=>{const marker=element.lastElementChild.cloneNode(true);marker.textContent='10000';element.append(marker);});const number=preview.locator('.question-square').last(),box=await number.boundingBox();expect(Math.abs(box.width-box.height)).toBeLessThan(1.1);await expect(number).toHaveCSS('border-radius','50%');

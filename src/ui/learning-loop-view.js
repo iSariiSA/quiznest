@@ -1,0 +1,31 @@
+const loopModel=window.QuiznetLearningLoop;
+function learningDashboard(){
+  const now=Date.now(),info=loopModel.summary(data,now),selected=loopModel.batch(data,now,undefined,undefined,info);
+  return `<section class="learning-dashboard" aria-label="${trHtml("Infinite Learning",{})}">
+    <div class="learning-summary"><div><span>${trHtml("Due reviews",{})}</span><strong>${i18n.number(info.due)}</strong></div><div><span>${trHtml("New questions",{})}</span><strong>${i18n.number(info.fresh)}</strong></div><div><span>${trHtml("Reviewed today",{})}</span><strong>${i18n.number(info.day.reviews)} <small>/ ${i18n.number(info.state.settings.reviewLimit)}</small></strong></div></div>
+    <div class="learning-start"><p>${trHtml("Enable courses to schedule their questions from every study mode. Tests schedule after submission.",{})}</p>${button(tr("Start review"),'loopStart','primary',selected.length?'':'disabled')}${button(tr("Learning settings"),'loopSettings','secondary')}</div>
+    <div class="learning-courses">${info.rows.map(row=>`<article class="learning-course"><div><h2 dir="auto">${esc(row.course.title)}</h2><p>${esc(tr({'off':'Not enrolled','long-term':'Long-term learning','temporary':'Temporary learning'}[row.config.mode]))}${row.config.mode==='off'?'':` · ${trHtml("Priority {value}",{value:i18n.number(row.config.priority)})}`}</p></div><div class="learning-course-counts"><span>${trHtml("{due} due · {fresh} new",{due:i18n.number(row.due.length),fresh:i18n.number(row.fresh.length)})}</span>${row.graduated?`<small>${trHtml("{count} graduated",{count:i18n.number(row.graduated)})}</small>`:''}</div><div class="button-row">${button(tr("Review course"),'loopStart','secondary',`data-course="${esc(row.course.id)}" ${loopModel.batch(data,now,row.course.id,undefined,info).length?'':'disabled'}`)}${button(tr("Manage learning"),'loopCourse','text',`data-course="${esc(row.course.id)}"`)}</div></article>`).join('')||`<p class="empty-message">${trHtml("Add a course in the Library to begin.",{})}</p>`}</div>
+    ${data.dailyReview?.quizIds.length&&!info.state.migratedDaily?`<aside class="learning-migration"><p>${trHtml("Your existing Daily Review progress is available. Import its due dates to start using FSRS, or continue on the Daily Review screen.",{})}</p>${button(tr("Import Daily Review schedules"),'loopMigrateDaily','secondary')}</aside>`:''}
+    <p class="muted learning-calibration">${trHtml("FSRS schedules the next review. Time and confidence are conservative hints, not a measure of intelligence or guaranteed retention.",{})}</p>
+  </section>`;
+}
+function learningCourseSettings(courseId){
+  const course=courseBy(courseId),config=data.learningLoop?.courses.find(entry=>entry.courseId===courseId)||loopModel.courseSettings();
+  if(!course)throw new Error(tr('Course not found.'));
+  showModal(tr("Manage learning"),`<h3 dir="auto">${esc(course.title)}</h3><label>${trHtml("Enrollment",{})}<select name="loopMode">${[['off','Not enrolled'],['long-term','Long-term learning'],['temporary','Temporary learning']].map(([value,label])=>`<option value="${value}" ${config.mode===value?'selected':''}>${esc(tr(label))}</option>`).join('')}</select></label><p class="muted">${trHtml("Long-term courses keep growing intervals. Temporary questions graduate after separate successful review days and sufficient stability, and return after weakness.",{})}</p><label>${trHtml("Priority",{})}<input name="loopPriority" type="number" min="1" max="5" required value="${config.priority}"></label><fieldset><legend>${trHtml("Temporary graduation",{})}</legend><label>${trHtml("Successful review days",{})}<input name="loopGraduateReviews" type="number" min="2" max="20" required value="${config.graduateReviews}"></label><label>${trHtml("Minimum stability in days",{})}<input name="loopGraduateDays" type="number" min="1" max="365" required value="${config.graduateDays}"></label></fieldset>`,modalButtons(tr("Save")),async values=>{
+    await change({type:'loopCourse',config:{courseId,mode:values.get('loopMode'),priority:Number(values.get('loopPriority')),graduateReviews:Number(values.get('loopGraduateReviews')),graduateDays:Number(values.get('loopGraduateDays'))}});
+    closeModal();render();
+  });
+}
+function learningSettings(){
+  const settings=data.learningLoop?.settings||loopModel.settings();
+  const number=(name,label,min,max,step=1)=>`<label>${esc(tr(label))}<input type="number" name="${name}" min="${min}" max="${max}" step="${step}" value="${settings[name]}" required></label>`;
+  return `<form id="learning-settings"><p class="muted">${trHtml("Changes affect future reviews. Existing schedules and Daily Review progress are preserved.",{})}</p><div class="learning-settings-grid">${number('retention','Desired retention',0.8,0.97,0.01)}${number('newLimit','New questions per day',0,100)}${number('reviewLimit','Reviews per day',1,500)}${number('slowSeconds','Slow answer threshold in seconds',5,600)}${number('retryMinutes','Minimum minutes before a retry',1,60)}${number('retryGap','Other questions before a retry',1,20)}${number('retryLimit','Retries per question per day',0,5)}${number('maximumInterval','Maximum interval in days',30,36500)}</div><div class="settings-checkboxes">${[['timeInfluence','Use measured answer time'],['confidenceInfluence','Use confidence and review flags'],['shuffle','Shuffle Learning Loop answer choices']].map(([name,label])=>`<label><input type="checkbox" name="${name}" ${settings[name]?'checked':''}>${esc(tr(label))}</label>`).join('')}</div><p class="muted">${trHtml("Missing signals are neutral. Wrong answers use Again. Correct but unsure, flagged or slow answers get an earlier review without changing their score.",{})}</p>${submit(tr("Save learning settings"))}</form>`;
+}
+document.addEventListener('submit',async event=>{
+  if(event.target.id!=='learning-settings')return;
+  event.preventDefault();if(busy)return;busy=true;
+  const values=new FormData(event.target),settings=loopModel.settings();
+  for(const key of Object.keys(settings))settings[key]=typeof settings[key]==='boolean'?values.has(key):Number(values.get(key));
+  try{await change({type:'loopSettings',settings});render();toast(tr("Learning settings saved."));}catch(error){toast(error.message);}finally{busy=false;}
+});

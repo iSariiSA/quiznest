@@ -74,7 +74,7 @@ test('named page actions stay separate from App, with correct destinations and c
 });
 
 test('browsing pages share one creation entry and Help belongs to Settings',async()=>{
-  for(const name of ['Home','Library','Daily review','History','Settings','Explore']){
+  for(const name of ['Infinite Learning','Library','Daily review','History','Settings','Explore']){
     await page.getByRole('button',{name,exact:true}).click();
     await expect(page.getByRole('button',{name:name==='Library'?'Add to library':'New quiz',exact:true})).toHaveCount(['Settings','Explore'].includes(name)?0:1);
     await expect(page.getByRole('button',{name:'Prepare a quiz',exact:true})).toHaveCount(0);
@@ -86,7 +86,7 @@ test('browsing pages share one creation entry and Help belongs to Settings',asyn
     await expect(page.getByRole('dialog').getByRole('button').filter({hasText:/Write manually|Prepare with an agent|Import file/})).toHaveCount(3);
     await page.keyboard.press('Escape');
   }
-  await page.getByRole('button',{name:'Home',exact:true}).click();await page.getByRole('button',{name:'Saved questions',exact:true}).click();
+  await page.getByRole('button',{name:'Infinite Learning',exact:true}).click();await page.getByRole('button',{name:'Saved questions',exact:true}).click();
   await expect(page.locator('.breadcrumbs')).toContainText('Home');await expect(page.getByRole('button',{name:'New quiz',exact:true})).toHaveCount(1);
   await page.getByRole('button',{name:'Back to Home',exact:true}).click();
   await page.getByRole('button',{name:'Daily review',exact:true}).click();await page.getByRole('button',{name:'Mistake notebook',exact:true}).click();

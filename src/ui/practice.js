@@ -11,7 +11,7 @@
   function validate(value){
     if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.showTotalTimer!=='boolean'||typeof value.showQuestionTimer!=='boolean'||!['review','instant'].includes(value.feedback))throw new Error('Choose valid quiz practice options.');
     const result={showTotalTimer:value.showTotalTimer,showQuestionTimer:value.showQuestionTimer,feedback:value.feedback};
-    for(const key of ['showNavigator','showProgress','allowFlags','shuffleAnswers','allowNotes','trackConfidence'])if(value[key]!==undefined){if(typeof value[key]!=='boolean')throw new Error('Choose valid quiz display options.');result[key]=value[key];}
+    for(const key of ['showNavigator','showProgress','allowFlags','shuffleAnswers','allowNotes','trackConfidence','learningLoop'])if(value[key]!==undefined){if(typeof value[key]!=='boolean')throw new Error('Choose valid quiz display options.');result[key]=value[key];}
     return result;
   }
   function validatePresets(value){

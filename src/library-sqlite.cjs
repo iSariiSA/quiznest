@@ -7,7 +7,7 @@ const {resultCorrect}=require('./ui/question-types.js');
 
 const APPLICATION_ID=0x51555a4e;
 const SCHEMA_VERSION=1;
-const studyKeys=['practicePresets','dailyReview','mistakeNotebook','savedQuestions','pausedSessions'];
+const studyKeys=['practicePresets','dailyReview','mistakeNotebook','savedQuestions','pausedSessions','learningLoop'];
 // JSON string encoding preserves legacy identifiers across SQLite's UTF-8 bindings.
 const databaseId=id=>JSON.stringify(id);
 const schema=`
@@ -250,6 +250,10 @@ function syncLibrary(db,previous,next,action) {
   if(!action){
     syncStudy(db,previous,next);
     syncAttempts(db,previous.attempts,next.attempts);
+  }
+  if(action&&!isDeepStrictEqual(previous.learningLoop,next.learningLoop)){
+    if(next.learningLoop)db.prepare("INSERT OR REPLACE INTO study_state VALUES ('learningLoop',?)").run(JSON.stringify(next.learningLoop));
+    else db.exec("DELETE FROM study_state WHERE key='learningLoop'");
   }
   syncSession(db,previous.activeSession,next.activeSession,action);
 }

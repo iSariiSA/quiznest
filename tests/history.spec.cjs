@@ -6,7 +6,7 @@ test.beforeEach(async()=>{
  for(const course of ['Robotics <sample>','University requirement'])core.importPacks(d,core.parseImport(JSON.stringify({course,unit:'Unit',title:course+' quiz',questions:[{prompt:'Is two even?',options:['Yes','No'],correctAnswer:0}]})));
  for(const c of d.courses){const q=c.units[0].quizzes[0];core.mutate(d,{type:'start',quizId:q.id});core.mutate(d,{type:'answer',questionId:q.questions[0].id,answer:0});core.mutate(d,{type:'finish'});}
  await fs.mkdir(path.join(dir,'data'));await fs.writeFile(path.join(dir,'data/library.json'),JSON.stringify(d));const env={...process.env,QUIZNET_TEST_DATA:dir};delete env.ELECTRON_RUN_AS_NODE;
- app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();await page.getByRole('heading',{name:'Home',exact:true}).waitFor();
+ app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();await page.getByRole('heading',{name:'Infinite Learning',exact:true}).waitFor();
 });
 test.afterEach(async()=>{await app?.close();if(!path.resolve(dir).startsWith(path.resolve(os.tmpdir())+path.sep))throw new Error('Unexpected profile');await fs.rm(dir,{recursive:true,force:true});});
 test('course focus settings and history dashboard scope, session links and compact layout',async()=>{

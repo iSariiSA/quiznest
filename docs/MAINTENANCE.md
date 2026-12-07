@@ -1,5 +1,7 @@
 # Maintaining Quiznet
 
+Learning Loop adds optional versioned local scheduler state to the existing library/SQLite study state. Its pinned production dependency is MIT-licensed `ts-fsrs@5.2.3`; preserve its bundled license during packaging. See [LEARNING_LOOP.md](LEARNING_LOOP.md) for migration, ingestion receipts, quota semantics, capacity behavior and calibration assumptions. Include the Learning Loop core and Electron regressions in release checks, and verify scheduled cards, course opt-outs and unfinished Loop sessions survive backup/restore before delivering an installer.
+
 The owner controls releases and repository visibility. Change visibility only with explicit owner authorization, and keep the repository name and URL unchanged unless a change is requested.
 
 Release names and stages are defined in [RELEASES.md](RELEASES.md); feature plans are in [ROADMAP.md](ROADMAP.md). Run `npm run release:info` for the current public name and technical installer version. Release planning belongs in the repository and release notes; Settings shows only the technical version for diagnostics.

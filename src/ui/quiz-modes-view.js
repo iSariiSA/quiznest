@@ -31,6 +31,12 @@ function startModeTotals(d){
     }
     available=plan?.selected.length??0;
   }
+  if(d.options.learningLoop&&!d.examination.enabled){
+    const ids=d.mix?.enabled?flatten().filter(item=>item.course.id===d.mix.courseId&&d.mix.unitIds.includes(item.unit.id)).map(item=>item.quiz.id):[d.quizId];
+    const selected=window.QuiznetLearningLoop.batch(data,Date.now(),undefined,ids);
+    const count=d.mix?.enabled?Math.min(d.mix.count,selected.length):selected.length;
+    return {plan,available:selected.length,count};
+  }
   const count=d.examination.enabled&&d.examination.count!==null&&!d.mix?.enabled?
     Math.max(0,Math.min(d.examination.count,available)):available;
   return {plan,available,count};
@@ -72,7 +78,7 @@ function startModeControls(d,totals){
   const {mix,examination}=d;
   const tools=[
     modeTool('mixed',Boolean(mix?.enabled),'toggleQuizMode',`aria-controls="start-mixed-options" ${mix?'':'disabled'}`),
-    modeTool('confidence',Boolean(d.options.trackConfidence),'toggleQuizMode'),
+    modeTool('confidence',Boolean(d.options.trackConfidence),'toggleQuizMode',d.options.learningLoop?'disabled':''),
     modeTool('exam',examination.enabled,'toggleQuizMode','aria-controls="start-exam-options"')
   ].join('');
   const mixedPanel=mix?`<div class="start-mode-panel" id="start-mixed-options" ${mix.enabled?'':'hidden'}>
