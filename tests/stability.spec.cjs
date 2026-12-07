@@ -60,7 +60,15 @@ test('10,000-question quizzes can be edited, reviewed, navigated, saved and resu
   await expect(page.locator('[data-editor=code]')).toHaveValue('\nprint(2)\n');await page.locator('[data-editor=prompt][data-index="9999"]').fill('Question 10000: is two still even?');await page.getByLabel('Edit questions',{exact:true}).selectOption('0');await page.getByLabel('Edit questions',{exact:true}).selectOption('399');await expect(page.locator('[data-editor=prompt][data-index="9999"]')).toHaveValue('Question 10000: is two still even?');
   const originalFile=await fs.readFile(path.join(directory,'data/library.sqlite'),'hex');await page.getByLabel('Edit questions',{exact:true}).selectOption('1');await page.locator('[data-editor=prompt][data-index="25"]').fill('');await page.getByLabel('Edit questions',{exact:true}).selectOption('0');await page.getByRole('button',{name:'Save quiz',exact:true}).click();await expect(page.locator('.form-error')).toContainText('Question 26');await expect(page.getByLabel('Edit questions',{exact:true})).toHaveValue('1');expect(await fs.readFile(path.join(directory,'data/library.sqlite'),'hex')).toBe(originalFile);await page.locator('[data-editor=prompt][data-index="25"]').fill('Question 26: is two even?');await page.getByLabel('Edit questions',{exact:true}).selectOption('399');
   const shots=path.resolve(__dirname,'../test-results/screenshots');await fs.mkdir(shots,{recursive:true});await page.locator('.modal-body').evaluate(el=>el.scrollTop=0);await page.screenshot({path:path.join(shots,'Quiznet-large-quiz-editor.png')});
-  await page.getByRole('button',{name:'Save quiz',exact:true}).click();await expect(page.getByRole('dialog')).toHaveCount(0);expect((await page.evaluate(async()=>(await window.quiznet.get()).library)).courses[0].units[0].quizzes[0].questions).toHaveLength(10000);
+  await page.getByRole('button',{name:'Save quiz',exact:true}).click();
+  // This save serializes the recovery draft, commits SQLite and clears the draft.
+  // Allow a slower CI disk, but report any editor error rather than treating it as latency.
+  await expect.poll(async()=>{
+    const error=await page.locator('.form-error').allTextContents();
+    return error.some(text=>text.trim())?error.join(' '):await page.getByRole('dialog').count()?'saving':'saved';
+  },{timeout:20000,message:'Expected the 10,000-question editor to finish saving without an error'}).toBe('saved');
+  const savedQuestions=(await page.evaluate(async()=>(await window.quiznet.get()).library)).courses[0].units[0].quizzes[0].questions;
+  expect(savedQuestions).toHaveLength(10000);expect(savedQuestions[9999].prompt).toBe('Question 10000: is two still even?');
   await page.getByRole('button',{name:'Start Large desktop quiz',exact:true}).click();await page.getByRole('button',{name:'Start quiz',exact:true}).click();
   await expect(page.locator('.question-square')).toHaveCount(100);await page.getByLabel('Go to question',{exact:true}).selectOption('9999');await expect(page.locator('.question-prompt')).toContainText('Question 10000:');
   await page.locator('[data-action=answer][data-index="0"]').click();await expect(page.locator('[data-action=answer][data-index="0"]')).toHaveAttribute('aria-pressed','true');

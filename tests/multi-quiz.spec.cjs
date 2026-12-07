@@ -109,7 +109,7 @@ test('distribute an explicit total and expose insufficient matching questions be
   expect(readStoredLibrary(profile).activeSession).toBeNull();
 });
 
-test('Arabic composer keeps the plan and totals reachable at compact size',async()=>{
+test('Arabic composer keeps the plan and totals reachable at compact size',async({},testInfo)=>{
   await app.close();app=null;
   await fs.writeFile(path.join(profile,'display.json'),JSON.stringify({...defaults(),language:'ar',interfaceScale:115}));
   await launch();
@@ -120,7 +120,8 @@ test('Arabic composer keeps the plan and totals reachable at compact size',async
   expect(await page.locator('#main').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
   await page.locator('[data-action=composerReview]').scrollIntoViewIfNeeded();
   await expect(page.locator('[data-action=composerReview]')).toBeInViewport();
-  await fs.writeFile(path.resolve(__dirname,'../work/multi-quiz/composer-ar.png'),Buffer.from(await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64')),'base64'));
+  const screenshot=testInfo.outputPath('composer-ar.png');await fs.mkdir(path.dirname(screenshot),{recursive:true});
+  await fs.writeFile(screenshot,Buffer.from(await app.evaluate(async({BrowserWindow})=>(await BrowserWindow.getAllWindows()[0].capturePage()).toPNG().toString('base64')),'base64'));
 });
 
 test('main-process deadlines advance and complete a parked exam while another quiz stays open',async()=>{
