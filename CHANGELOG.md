@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## Quiznet v1.42.0
+
 - Add Infinite Learning as the default dashboard, with opt-in course enrollment, due/new counts and a third Learning Loop quiz mode.
 - Use pinned MIT-licensed ts-fsrs 5.2.3 for adaptive local review schedules informed by correctness, observed active time and optional confidence/flags.
 - Feed enabled courses from all study modes while keeping Test scoring, timing and submission-only feedback unchanged.
@@ -9,7 +11,9 @@
 - Preserve Daily Review and provide explicit due-date import, versioned backups, restart deduplication and atomic scheduling writes.
 - Add English/Arabic controls and synthetic core/Electron regression coverage. See [Learning Loop](docs/LEARNING_LOOP.md) for defaults, assumptions and compatibility.
 
-Learning Loop validation passed source/offline-asset/language checks, all 214 core tests and the complete 121-workflow Electron suite using isolated synthetic profiles. The 28 scheduler cases cover saturation, scoped ingestion, rollback, queue fairness, daily rollover, reservations across parallel unfinished Loops, migration and actual FSRS trajectories. Five new desktop workflows cover enrollment, restart, native backup/restore, distinct option mapping, ordinary Test timing and due ordering, and compact Arabic settings. The production dependency audit reported zero vulnerabilities; the full audit passed the high-severity threshold with 11 moderate build-tool findings. No installer, installation, main push or release is part of this feature review.
+Learning Loop validation passed source/offline-asset/language checks, all 214 core tests and the complete 121-workflow Electron suite using isolated synthetic profiles. The 28 scheduler cases cover saturation, scoped ingestion, rollback, queue fairness, daily rollover, reservations across parallel unfinished Loops, migration and actual FSRS trajectories. Five new desktop workflows cover enrollment, restart, native backup/restore, distinct option mapping, ordinary Test timing and due ordering, and compact Arabic settings. The production dependency audit reported zero vulnerabilities; the full audit passed the high-severity threshold with 11 moderate build-tool findings. Local Windows delivery completed on 7 December 2026. The unsigned offline NSIS installer was built without publishing, and all 167 packaged source/assets matched the tested files, including ts-fsrs and its MIT license. Separate copies of the existing SQLite profile opened unchanged with both 1.41.0 and the packaged 1.42.0 archive. Two in-place installer passes retained one registration, the same executable path, one Desktop shortcut, and matching hashes for all 15 preserved study/preference files. The installed application reported 1.42.0, kept the same study records and opt-out state, passed repeat-launch single-instance checks, and closed cleanly; all 13 critical study/device-preference files remained byte-identical. A private recovery copy and the prior installer were retained. No push or public release was performed.
+
+Installer SHA256: `2e274ccb22a351f916ff4ab3bfca7e6782cf75048535834cf4df930fc535fc71`.
 
 ## Quiznet v1.41.0
 

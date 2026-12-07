@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Contributing](../CONTRIBUTING.md)
 
-**Current status: Learning Loop implemented and awaiting independent review in an isolated feature worktree.** Scope includes Infinite Learning, opt-in FSRS scheduling from all study modes, conservative time/confidence signals, bounded review queues, temporary graduation, legacy progress preservation and bundled language controls. The owner-authorized validation pass passed all 214 core tests and 121 real Electron workflows. Publication, installation and a version bump are outside this task. See [LEARNING_LOOP.md](LEARNING_LOOP.md) for design assumptions and [the unreleased changelog](../CHANGELOG.md#unreleased) for scope and validation.
+**Current status: no open feature batch.** Learning Loop and Infinite Learning were integrated locally, verified with 214 core tests and 121 real Electron workflows, and installed in place as Quiznet v1.42.0. Installer/reinstall and read-only installed-app checks preserved study data, preferences, enrollment and the existing shortcut. No public release was requested or performed. See [LEARNING_LOOP.md](LEARNING_LOOP.md) for design assumptions and [the changelog](../CHANGELOG.md#quiznet-v1420) for delivery evidence.
 
 The owner prefers to collect small changes before a final testing and installation pass. When a new batch is explicitly requested, record its scope, completed work and remaining decisions here.
 
