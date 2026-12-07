@@ -281,11 +281,13 @@ test('scheduler saturation never blocks a valid Test or Instant answer and exist
   assert.equal(data.attempts[0].score,3);assert.equal(data.learningLoop.cards.length,100000);
   assert.equal(data.learningLoop.sequence,2);
   core.mutate(data,{type:'start',quizId:quiz.id,practice:{...practice.defaults,feedback:'instant'}},base+11000);
-  answer(data,quiz.questions[1],false,base+12000);
-  assert.deepEqual(data.activeSession.answers[quiz.questions[1].id],[0]);
+  answer(data,quiz.questions[2],false,base+12000);
+  assert.equal(data.activeSession.answers[quiz.questions[2].id],1);
+  assert.ok(data.activeSession.checkedQuestionIds.includes(quiz.questions[2].id));
   assert.equal(data.learningLoop.sequence,2);
   answer(data,quiz.questions[0],false,base+13000);
   assert.equal(data.learningLoop.sequence,3);assert.equal(original.rating,1);
+  assert.equal(loop.batch(data,base+14000).length,0);
 });
 test('an excluded source does not inspect scheduler cards or unrelated question content',()=>{
   const {data,course}=fixture();enable(data,course);
@@ -347,4 +349,36 @@ test('normal observations do not consume Loop budgets, while Loop practice respe
   assert.equal(loop.summary(data,base+6000).day.reviews,2);
   assert.equal(loop.batch(data,base+3600000).length,0);
   assert.equal(loop.batch(data,base+day).length,2);
+});
+
+test('unfinished Learning Loops reserve questions and quota across parked sessions, restart and discard',()=>{
+  const {data,course}=fixture();enable(data,course);
+  core.mutate(data,{type:'loopSettings',settings:{...loop.settings(),newLimit:2,reviewLimit:2}},base);
+  core.mutate(data,{type:'startLoop'},base);
+  const first=structuredClone(data.activeSession);
+  assert.equal(first.questionIds.length,2);
+  assert.equal(loop.summary(data,base).reservedNew,2);
+  assert.equal(loop.batch(data,base).length,0);
+  assert.throws(()=>core.mutate(data,{type:'startLoop'},base+1000),/No Learning Loop questions/);
+  assert.deepEqual(data.activeSession,first);
+  const other=data.courses[1].units[0].quizzes[0];
+  core.mutate(data,{type:'start',quizId:other.id},base+2000);
+  const restored=core.validateLibrary(JSON.parse(JSON.stringify(data)));
+  assert.equal(restored.pausedSessions.length,1);
+  assert.equal(loop.batch(restored,base+3000).length,0);
+  core.mutate(restored,{type:'discardSession',id:core.sessionKey(restored.pausedSessions[0])},base+4000);
+  assert.equal(loop.batch(restored,base+5000).length,2);
+});
+
+test('parallel course Loops select disjoint questions and reserve the shared remaining allowance',()=>{
+  const {data,course}=fixture();enable(data,course);enable(data,data.courses[1]);
+  core.mutate(data,{type:'loopSettings',settings:{...loop.settings(),newLimit:5,reviewLimit:5}},base);
+  core.mutate(data,{type:'startLoop',courseId:course.id},base);
+  const first=structuredClone(data.activeSession);
+  assert.equal(first.questionIds.length,3);
+  core.mutate(data,{type:'startLoop',courseId:data.courses[1].id},base+1000);
+  assert.equal(data.activeSession.questionIds.length,2);
+  assert.ok(data.activeSession.questionIds.every(id=>!first.questionIds.includes(id)));
+  assert.equal(loop.summary(data,base+2000).reservedReviews,5);
+  assert.equal(loop.batch(data,base+2000).length,0);
 });

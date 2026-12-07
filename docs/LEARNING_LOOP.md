@@ -16,6 +16,8 @@ Due questions come first, followed by new questions. Courses rotate by practice 
 
 Defaults are 10 new questions and 30 total Learning Loop answers per local calendar day, a 2-minute minimum retry cooldown, three intervening observations and two retries per question per day. A new answer also counts toward the total answer allowance. Ordinary quizzes, saved-question practice, mistake practice and Daily Review observations update scheduling without consuming these Loop practice allowances.
 
+Unanswered questions in active and parked Learning Loops reserve the shared allowance and cannot be selected into another round. Restart preserves these reservations; checking an answer consumes its reservation and discarding the round releases it. Already opened rounds remain finishable if settings are reduced. The 100,000-card ceiling also limits selection of fresh material.
+
 ## Observed answers and scoring
 
 Every mode can feed enabled courses. Test records answered questions once at submission, including automatic timed submission. It adds no feedback or confidence prompts during the Test. Instant feedback and Learning Loop record each checked answer once. Saved-question, mistake and Daily Review checks use persisted rotating tokens. Pausing, resuming, restarting the app and retrying persistence do not replay the same observation.

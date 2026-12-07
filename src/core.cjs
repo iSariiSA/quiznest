@@ -705,6 +705,7 @@ function mutate(data,action,now=Date.now()) {
   if(['start','startMissed','startRetry','startMixed','startCombined','startLoop'].includes(action?.type)){
     // Build and validate the replacement before parking the current attempt.
     const next={...data,activeSession:null};
+    if(data.activeSession?.practice?.learningLoop)next.pausedSessions=[...(data.pausedSessions||[]),data.activeSession];
     mutateCurrent(next,action,now);
     if(data.activeSession){
       pauseSession(data.activeSession,now);

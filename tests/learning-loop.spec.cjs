@@ -108,6 +108,8 @@ test('Learning Loop is a selectable mode and course opt-out excludes subsequent 
   await expect(page.locator('.confidence-control')).toBeVisible();
   expect(readStoredLibrary(profile).activeSession.practice.learningLoop).toBe(true);
   await page.getByRole('button',{name:'Infinite Learning',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Start review',exact:true})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Resume quiz',exact:true})).toBeVisible();
   await page.locator('.learning-course').first().getByRole('button',{name:'Manage learning',exact:true}).click();
   await page.getByRole('dialog').locator('[name=loopMode]').selectOption('off');
   await page.getByRole('dialog').getByRole('button',{name:'Save',exact:true}).click();
