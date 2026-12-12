@@ -1,4 +1,6 @@
 {
+  "A question can match more than one filter. The total counts it once.": "A question can match more than one filter. The total counts it once.",
+  "Longest time uses the slowest 20% of timed questions, up to 5 per bank.": "Longest time uses the slowest 20% of timed questions, up to 5 per bank.",
   " Last successful check: {value0}.": " Last successful check: {value0}.",
   " · Best {value0}%": " · Best {value0}%",
   " · Instant feedback": " · Instant feedback",
@@ -827,7 +829,6 @@
   "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.": "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.",
   "Save, restore, recovery points and retention limits": "Save, restore, recovery points and retention limits",
   "Saved": "Saved",
-  "Saved.": "Saved.",
   "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.": "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.",
   "Saved editor draft": "Saved editor draft",
   "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.": "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.",
@@ -1523,5 +1524,22 @@
   "Enable this course in Infinite Learning first.": "Enable this course in Infinite Learning first.",
   "Use confidence and review flags": "Use confidence and review flags",
   "Use Infinite Learning to review current scheduled questions.": "Use Infinite Learning to review current scheduled questions.",
-  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition."
+  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.",
+  "One small step. A stronger understanding.": "One small step. A stronger understanding.",
+  "Study your way": "Study your way",
+  "A little review goes a long way.": "A little review goes a long way.",
+  "Ready when you are.": "Ready when you are.",
+  "Due questions first. New ideas next. Your pace, every day.": "Due questions first. New ideas next. Your pace, every day.",
+  "Your learning plan": "Your learning plan",
+  "Enrollment is always your choice.": "Enrollment is always your choice.",
+  "How reviews are scheduled": "How reviews are scheduled",
+  "A place for everything you want to learn.": "A place for everything you want to learn.",
+  "Keyboard": "Keyboard",
+  "Choose an answer": "Choose an answer",
+  "Move between questions": "Move between questions",
+  "Correct and flagged": "Correct and flagged",
+  "Flags mark what to revisit. They do not change your score.": "Flags mark what to revisit. They do not change your score.",
+  "Today’s learning allowance is complete. You can still study from your library.": "Today’s learning allowance is complete. You can still study from your library.",
+  "No review is ready right now. Continue an attempt or study from your library.": "No review is ready right now. Continue an attempt or study from your library.",
+  "Saved.": "Saved."
 }

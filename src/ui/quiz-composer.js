@@ -6,6 +6,15 @@
   if(typeof module==='object'&&module.exports)module.exports=api;else root.QuiznetComposer=api;
 })(globalThis,(identity,questions,library)=>{
   const filters={all:'All questions',mistakes:'Incorrect answers',flagged:'Flagged questions',starred:'Starred questions',longest:'Longest time'};
+  const filterOrder=Object.keys(filters);
+  function selectedFilters(source){
+    const keys=source?.filters??[source?.filter];
+    if(!Array.isArray(keys)||!keys.length||keys.some(key=>typeof key!=='string'||!Object.hasOwn(filters,key))||keys.includes('all')&&keys.length!==1)throw new Error('Choose an available bank and a selection method.');
+    return filterOrder.filter(key=>keys.includes(key));
+  }
+  function matches(item,key){
+    return key==='all'||key==='mistakes'&&item.incorrect||key==='flagged'&&item.flagged||key==='starred'&&item.starred||key==='longest'&&item.slow;
+  }
   const distributions={random:'Across the bank',ranges:'By question ranges',sections:'By imported groups'};
   const {banks}=library;
   function signals(data){
@@ -49,13 +58,27 @@
   }
   function integer(value,min,max){return Number.isInteger(value)&&value>=min&&value<=max;}
   const noSignals={get:()=>({})};
+  function bankItems(quiz,history){
+    const items=quiz.questions.map((q,index)=>({q,quiz,index,...history.get(quiz.id,q)}));
+    const timed=items.filter(item=>Number.isFinite(item.time)&&item.time>0)
+      .sort((a,b)=>b.time-a.time||a.index-b.index);
+    // Match Results: the slowest fifth of observed questions, rounded up, at most five.
+    for(const item of timed.slice(0,Math.min(5,Math.ceil(timed.length*.2))))item.slow=true;
+    return items;
+  }
+  function filterCounts(items){
+    const counts=Object.fromEntries(filterOrder.map(key=>[key,0]));
+    for(const item of items)for(const key of filterOrder)if(matches(item,key))counts[key]++;
+    return counts;
+  }
   function inspect(data,source,history){
     const bank=library.findQuiz(data,source?.quizId);
-    if(!bank||!Object.hasOwn(filters,source.filter)||!Object.hasOwn(distributions,source.distribution))throw new Error('Choose an available bank and a selection method.');
+    if(!bank||!Object.hasOwn(distributions,source.distribution))throw new Error('Choose an available bank and a selection method.');
     const {quiz}=bank;
-    history??=source.filter==='all'?noSignals:signals(data);
-    const items=quiz.questions.map((q,index)=>({q,quiz,index,...history.get(quiz.id,q)}));
-    const eligible=items.filter(item=>source.filter==='all'||source.filter==='mistakes'&&item.incorrect||source.filter==='flagged'&&item.flagged||source.filter==='starred'&&item.starred||source.filter==='longest'&&item.time>0);
+    const keys=selectedFilters(source);
+    history??=keys[0]==='all'?noSignals:signals(data);
+    const items=bankItems(quiz,history);
+    const eligible=items.filter(item=>keys.some(key=>matches(item,key)));
     const allowed=new Set(eligible.map(item=>item.index));
     let buckets;
     if(source.distribution==='ranges'){
@@ -77,16 +100,33 @@
       });
     }else buckets=[{title:quiz.title,items:eligible,limit:eligible.length}];
     const capacity=buckets.reduce((total,bucket)=>total+Math.min(bucket.limit,bucket.items.length),0);
-    return {...bank,eligible:eligible.length,capacity,buckets};
+    return {...bank,filters:keys,eligible:eligible.length,capacity,buckets};
   }
   function shuffled(items,random){
     const result=[...items];
     for(let i=result.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[result[i],result[j]]=[result[j],result[i]];}
     return result;
   }
+  function sampleBucket(bucket,keys,random){
+    const queues=keys.map(key=>{
+      const items=bucket.items.filter(item=>matches(item,key));
+      return key==='longest'?items.sort((a,b)=>b.time-a.time||a.index-b.index):shuffled(items,random);
+    });
+    if(queues.length===1)return queues[0].slice(0,bucket.limit);
+    const seen=new Set(),result=[],offsets=queues.map(()=>0);
+    // Alternate categories when capped, without counting overlapping candidates twice.
+    while(result.length<bucket.limit&&result.length<bucket.items.length){
+      for(let i=0;i<queues.length&&result.length<bucket.limit;i++){
+        const queue=queues[i];
+        while(offsets[i]<queue.length&&seen.has(queue[offsets[i]].index))offsets[i]++;
+        if(offsets[i]<queue.length){const item=queue[offsets[i]++];seen.add(item.index);result.push(item);}
+      }
+    }
+    return result;
+  }
   function plan(data,sources,{sample=true,random=Math.random}={}){
     if(!Array.isArray(sources)||!sources.length||sources.length>10000||new Set(sources.map(source=>source?.quizId)).size!==sources.length)throw new Error('Select each bank once.');
-    const history=sources.some(source=>source?.filter!=='all')?signals(data):noSignals,rows=sources.map(source=>{
+    const history=sources.some(source=>selectedFilters(source)[0]!=='all')?signals(data):noSignals,rows=sources.map(source=>{
       const row=inspect(data,source,history);
       if(!integer(source.count,1,10000)||source.count>row.capacity)throw new Error('A bank has fewer matching questions than requested.');
       if(source.distribution==='sections'&&source.count!==row.capacity)throw new Error('The bank count must match its group counts.');
@@ -98,10 +138,7 @@
     const selected=[];
     rows.forEach((row,index)=>{
       const source=sources[index];
-      const buckets=row.buckets.map(bucket=>{
-        const items=source.filter==='longest'?[...bucket.items].sort((a,b)=>b.time-a.time||a.index-b.index):shuffled(bucket.items,random);
-        return items.slice(0,bucket.limit);
-      }).filter(bucket=>bucket.length);
+      const buckets=row.buckets.map(bucket=>sampleBucket(bucket,row.filters,random)).filter(bucket=>bucket.length);
       // Round-robin sampling spreads a reduced count across the source ranges.
       const order=source.distribution==='ranges'?shuffled(buckets,random):buckets;
       let count=0;
@@ -111,5 +148,5 @@
     });
     return {total,rows,selected};
   }
-  return {filters,distributions,banks,signals,inspect,plan};
+  return {filters,selectedFilters,distributions,banks,signals,bankItems,filterCounts,inspect,plan};
 });

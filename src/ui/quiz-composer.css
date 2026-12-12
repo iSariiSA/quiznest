@@ -29,7 +29,15 @@
 .composer-source[open] summary { border-bottom:1px solid var(--line); }
 .composer-source-body { padding:14px 16px; }
 .composer-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.composer-fields label:last-child { grid-column:1 / -1; }
+.composer-filter-set { min-inline-size:0; margin:0 0 14px; border:1px solid var(--line); border-radius:8px; padding:8px 12px 10px; }
+.composer-filter-set legend { padding-inline:4px; font-size:13px; }
+.composer-filter-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr)); column-gap:12px; }
+.composer-filter { display:flex; align-items:center; gap:8px; min-height:32px; cursor:pointer; overflow-wrap:anywhere; }
+.composer-filter input { flex:none; margin:0; }
+.composer-filter-count { margin-inline-start:auto; flex:none; font-variant-numeric:tabular-nums; font-size:12px; font-weight:600; color:var(--muted); background:var(--bg); border:1px solid var(--line); border-radius:12px; padding:1px 7px; }
+.composer-filter:has(input:checked) .composer-filter-count { color:var(--text); }
+.composer-filter-help { margin:8px 0 0; font-size:12px; line-height:1.45; }
+.composer-filter-help span { display:block; margin-top:3px; }
 .composer-fields select { width:100%; margin-top:6px; }
 .composer-fields input { display:block; width:9ch; margin-top:6px; }
 .composer-range { display:flex; gap:16px; flex-wrap:wrap; margin-top:14px; }

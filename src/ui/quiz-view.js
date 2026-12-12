@@ -99,6 +99,10 @@ function quizJumpLabel(index, total, answered) {
   return `${index + 1} / ${total}${answered ? ' ✓' : ''}`;
 }
 
+function quizShortcutHelp(question){
+  return `<p class="quiz-shortcuts">${trHtml('Keyboard',{})} ${questionModel.isChoice(question)?`<kbd>1–9</kbd> ${trHtml('Choose an answer',{})}<span>·</span>`:''}<kbd>← →</kbd> ${trHtml('Move between questions',{})}</p>`;
+}
+
 function quizSurface(quiz, questions, session) {
   const options = {...practice.defaults, ...session.practice};
   const checked = new Set(session.checkedQuestionIds);
@@ -112,7 +116,7 @@ function quizSurface(quiz, questions, session) {
   if (exam?.waiting) {
     return `${header}<section class="section-waiting"><p>${esc(plural(section.count,'question'))} · ${esc(sectionDurationLabel(section.minutes))}</p><p>${trHtml("The timer starts when you select Start section.",{})}</p>${button(tr("Start section"),'beginSection','primary',`data-section="${exam.sectionIndex}"`)}</section>`;
   }
-  return header + quizNavigation(session,questions,options) + quizQuestionPanel(questions[session.position],session,questions.length,options);
+  return header + quizNavigation(session,questions,options) + quizQuestionPanel(questions[session.position],session,questions.length,options) + quizShortcutHelp(questions[session.position]);
 }
 
 function quizAnswered(session, question, checked) {
@@ -241,6 +245,8 @@ function updateQuizSurface(root, quiz, session, previous, refreshFeedback = fals
   const question = questions[session.position];
   updateQuizNavigation(root,session,questions,previous);
   if (session.position !== previous.position) {
+    const shortcuts=root.querySelector('.quiz-shortcuts');
+    if(shortcuts)shortcuts.outerHTML=quizShortcutHelp(question);
     root.querySelector('.question-panel').outerHTML = quizQuestionPanel(question,session,questions.length,{...practice.defaults,...session.practice});
     return;
   }

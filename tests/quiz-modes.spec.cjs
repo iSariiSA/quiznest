@@ -3,7 +3,7 @@ const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:
 const core=require('../src/core.cjs');
 const {readStoredLibrary}=require('./fixtures/storage.cjs');
 
-test('the three mode icons compose a mixed timed exam with confidence and saved skipped questions',async()=>{
+test('the three labeled mode controls compose a mixed timed exam with confidence and saved skipped questions',async()=>{
   const profile=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-modes-ui-'));
   let app;
   try{
@@ -32,7 +32,8 @@ test('the three mode icons compose a mixed timed exam with confidence and saved 
     const confidence=dialog.getByRole('button',{name:'Answer confidence',exact:true});
     const exam=dialog.getByRole('button',{name:'Timed exam',exact:true});
     await expect(dialog.locator('.start-mode-tools button')).toHaveCount(3);
-    await expect(mix).toHaveText('');
+    await expect(mix).toHaveText('Mixed practice');
+    await expect(mix.locator('.mode-label')).toBeVisible();
     await mix.hover();
     const tooltip=dialog.locator('#toggleQuizMode-mixed-tip');
     await expect(tooltip).toBeHidden({timeout:300});

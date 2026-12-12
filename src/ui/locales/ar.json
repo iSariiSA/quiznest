@@ -1,4 +1,6 @@
 {
+  "A question can match more than one filter. The total counts it once.": "قد يطابق السؤال أكثر من فلتر، لكن المجموع يحسبه مرة واحدة.",
+  "Longest time uses the slowest 20% of timed questions, up to 5 per bank.": "الأطول وقتًا يختار أبطأ ٢٠٪ من الأسئلة التي لها وقت مسجّل، بحد أقصى ٥ لكل بنك.",
   "C": "C",
   "C#": "C#",
   "C++": "C++",
@@ -927,7 +929,6 @@
   "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.": "احفظ شرحك الخاص لهذا السؤال. تبقى الملاحظة مع السؤال المحفوظ، حتى بعد تعديل الاختبار الأصلي.",
   "Save, restore, recovery points and retention limits": "الحفظ والاستعادة ونسخ الاسترداد وحدود الاحتفاظ",
   "Saved": "محفوظ",
-  "Saved.": "تم الحفظ.",
   "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.": "تبقى النسخ المحفوظة متاحة بعد تغيير الاختبار الأصلي أو حذفه، وتُضمّن في نسخ المكتبة الاحتياطية. تشترك النسخ المتطابقة في نجمة واحدة؛ ويمكن حفظ المحتوى المعدّل بشكل مستقل.",
   "Saved editor draft": "مسودة محرر محفوظة",
   "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.": "حُفظ محليًا. أنت من يقرر مشاركة الملف. تتطلب الرسوم المضمنة مساعدًا يستطيع قراءة بيانات الصور من الملفات.",
@@ -1575,5 +1576,22 @@
   "Enable this course in Infinite Learning first.": "فعّل المقرر في التعلّم المستمر أولًا.",
   "Use confidence and review flags": "استخدام الثقة وعلامات المراجعة",
   "Use Infinite Learning to review current scheduled questions.": "استخدم التعلّم المستمر لمراجعة الأسئلة المجدولة الحالية.",
-  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "تستخدم حلقة التعلّم مكتبة ts-fsrs بترخيص MIT. حقوق النشر © 2025 OpenSpacedRepetition."
+  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "تستخدم حلقة التعلّم مكتبة ts-fsrs بترخيص MIT. حقوق النشر © 2025 OpenSpacedRepetition.",
+  "One small step. A stronger understanding.": "خطوة صغيرة. وفهم أعمق.",
+  "Study your way": "ذاكر بطريقتك",
+  "A little review goes a long way.": "قليل من المراجعة يصنع فرقًا.",
+  "Ready when you are.": "ابدأ متى شئت.",
+  "Due questions first. New ideas next. Your pace, every day.": "الأسئلة المستحقة أولًا، ثم أفكار جديدة. كل يوم، وعلى مهل.",
+  "Your learning plan": "خطة تعلّمك",
+  "Enrollment is always your choice.": "أنت تختار المقررات التي تراجعها.",
+  "How reviews are scheduled": "كيف تُجدول المراجعات؟",
+  "A place for everything you want to learn.": "مكان لكل ما تريد تعلّمه.",
+  "Keyboard": "لوحة المفاتيح",
+  "Choose an answer": "اختيار إجابة",
+  "Move between questions": "التنقل بين الأسئلة",
+  "Correct and flagged": "صحيحة ومعلّمة للمراجعة",
+  "Flags mark what to revisit. They do not change your score.": "التعليم للمراجعة يحدد ما تريد العودة إليه، ولا يغيّر درجتك.",
+  "Today’s learning allowance is complete. You can still study from your library.": "أنهيت حصة التعلّم لهذا اليوم. يمكنك متابعة المذاكرة من مكتبتك.",
+  "No review is ready right now. Continue an attempt or study from your library.": "لا توجد مراجعة جاهزة الآن. أكمل محاولة محفوظة أو ذاكر من مكتبتك.",
+  "Saved.": "تم الحفظ."
 }

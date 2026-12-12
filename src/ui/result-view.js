@@ -99,11 +99,13 @@ function resultView() {
     .slice(start, start + REVIEW_PAGE_SIZE)
     .map(index => reviewCard(attempt.questions[index], index, attempt, marks))
     .join('');
+  const correctFlagged=groups.flagged.filter(index=>questionModel.resultCorrect(attempt,index,attempt.questions[index])).length;
+  const outcomeSummary=`<dl class="result-outcomes"><div><dt>${trHtml('Correct',{})}</dt><dd>${i18n.number(attempt.score)}</dd></div><div><dt>${trHtml('Incorrect',{})}</dt><dd>${i18n.number(groups.incorrect.length)}</dd></div><div><dt>${trHtml('Unanswered',{})}</dt><dd>${i18n.number(groups.unanswered.length)}</dd></div><div><dt>${trHtml('Correct and flagged',{})}</dt><dd>${i18n.number(correctFlagged)}</dd></div></dl><p class="result-review-help muted">${trHtml('Flags mark what to revisit. They do not change your score.',{})}</p>`;
   const emptyState =
     filter === 'incorrect'
       ? tr('No incorrect answers in this attempt.')
       : tr('No questions match this review filter.');
-  return `<p class="eyebrow">${trHtml('Quiz complete', {})}</p><section class="result-summary"><div><h1>${esc(attempt.title)}</h1><span>${subtitle}</span>${examResultSummary(attempt, groups)}${attemptComparison(attempt)}</div><strong class="score-value">${pct(attempt)}%</strong><div class="button-row">${actions}</div></section>${sectionResultDetails(attempt)}${reviewFilters(groups, filter)}${questionPager(indices.length, REVIEW_PAGE_SIZE, page, 'review')}<div class="review-list">${cards}${!indices.length ? `<p class="empty-message">${esc(emptyState)}</p>` : ''}</div>`;
+  return `<p class="eyebrow">${trHtml('Quiz complete', {})}</p><section class="result-summary"><div><h1>${esc(attempt.title)}</h1><span>${subtitle}</span>${examResultSummary(attempt, groups)}${attemptComparison(attempt)}</div><strong class="score-value">${pct(attempt)}%</strong><div class="button-row">${actions}</div></section>${outcomeSummary}${sectionResultDetails(attempt)}${reviewFilters(groups, filter)}${questionPager(indices.length, REVIEW_PAGE_SIZE, page, 'review')}<div class="review-list">${cards}${!indices.length ? `<p class="empty-message">${esc(emptyState)}</p>` : ''}</div>`;
 }
 function showQuizResult(attemptId) {
   view = {page: 'result', attemptId};

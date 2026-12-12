@@ -9,7 +9,7 @@ const confidenceIcons={sure:'shield',unsure:'help',guess:'spark'};
 function modeTool(key,active,action,attributes=''){
   const [mark,label,description]=startModeInfo[key];
   const tip=action+'-'+key+'-tip';
-  return `<span class="mode-tool">${button(icon(mark),action,'secondary icon-button mode-button',
+  return `<span class="mode-tool">${button(`${icon(mark)}<span class="mode-label">${esc(tr(label))}</span>`,action,'secondary icon-button mode-button',
     `data-mode="${key}" aria-label="${esc(tr(label))}" aria-describedby="${tip}" ${active===null?'':`aria-pressed="${active}"`} ${attributes}`)}
     <span class="mode-tooltip" role="tooltip" id="${tip}">${esc(tr(description))}</span></span>`;
 }

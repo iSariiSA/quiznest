@@ -264,3 +264,37 @@ test('unanswered timed questions do not become incorrect answered questions in t
   const selected=composer.plan(data,[source(quiz,{count:1,filter:'mistakes'})]).selected;
   assert.equal(selected[0].index,1);
 });
+
+test('Combined quiz unions all four filters without duplicates and balances a capped pool',()=>{
+  const {data,banks:[quiz]}=fixture(20);
+  const answers=quiz.questions.map((_,i)=>i===0?1:0);
+  data.attempts.push({id:'result',quizId:quiz.id,title:quiz.title,questions:quiz.questions,answers,completedAt:new Date(base).toISOString(),elapsedSeconds:22,flaggedIndices:[0,1],questionTimesMs:answers.map((_,i)=>({0:1000,13:20000,15:1000})[i]||0)});
+  data.savedQuestions={items:[{question:quiz.questions[2]}]};
+  const filters=['mistakes','flagged','starred','longest'];
+  assert.deepEqual(composer.filterCounts(composer.bankItems(quiz,composer.signals(data))),{all:20,mistakes:1,flagged:2,starred:1,longest:1});
+  const row=source(quiz,{filters,count:4});
+  const preview=composer.plan(data,[row],{sample:false});
+  assert.equal(preview.rows[0].eligible,4);
+  assert.deepEqual(composer.plan(data,[row],{random:()=>0.99}).selected.map(item=>item.index),[0,1,2,13]);
+  assert.throws(()=>composer.plan(data,[{...row,count:5}]),/fewer matching/);
+  assert.deepEqual(composer.plan(data,[{...row,filters:['mistakes','flagged','starred'],count:3}]).selected.map(item=>item.index).sort((a,b)=>a-b),[0,1,2]);
+  const ranged=composer.plan(data,[{...row,count:3,distribution:'ranges',blockSize:10,take:2}],{random:()=>0.99});
+  assert.deepEqual(ranged.selected.map(({index})=>index).sort((a,b)=>a-b),[0,1,13]);
+  const grouped=composer.plan(data,[{...row,distribution:'sections',groupCounts:[3,1]}],{random:()=>0.99});
+  assert.deepEqual(grouped.selected.map(({index})=>index),[0,13,1,2]);
+  for(const filters of [[],['all','longest'],['unknown'],[{}]])assert.throws(()=>composer.plan(data,[{...row,filters}]),/selection method/);
+});
+
+test('Longest time on an 87-question bank adds only the five slowest recorded questions',()=>{
+  const {data,banks:[quiz]}=fixture(87);
+  const answers=quiz.questions.map((_,i)=>i<6?1:0);
+  const times=answers.map((_,index)=>(index+1)*1000);
+  data.attempts.push({id:'record',quizId:quiz.id,title:quiz.title,questions:quiz.questions,answers,
+    completedAt:new Date(base).toISOString(),flaggedIndices:[6,7,8,9,10,11],questionTimesMs:times});
+  const row=source(quiz,{filters:['mistakes','flagged'],count:6});
+  assert.equal(composer.inspect(data,row).eligible,12);
+  assert.equal(composer.inspect(data,{...row,filters:[...row.filters,'longest']}).eligible,17);
+  const slow=composer.plan(data,[{...row,count:5,filters:['longest']}]).selected.map(({index})=>index);
+  assert.deepEqual(slow,[86,85,84,83,82]);
+  assert.equal(composer.inspect(data,{...row,filters:['longest'],count:1},composer.signals(core.emptyLibrary())).eligible,0);
+});

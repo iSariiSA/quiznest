@@ -1,4 +1,6 @@
 {
+  "A question can match more than one filter. The total counts it once.": "Una pregunta puede coincidir con varios filtros. El total solo la cuenta una vez.",
+  "Longest time uses the slowest 20% of timed questions, up to 5 per bank.": "Mayor tiempo toma el 20 % más lento de las preguntas con tiempo registrado, con un máximo de 5 por banco.",
   "C": "C",
   "C#": "C#",
   "C++": "C++",
@@ -897,7 +899,6 @@
   "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.": "Guarda tu explicación de esta pregunta. La nota permanece con la pregunta guardada, incluso si se edita el cuestionario original.",
   "Save, restore, recovery points and retention limits": "Guardar, restaurar, copias de recuperación y límites de conservación",
   "Saved": "Guardado",
-  "Saved.": "Guardado.",
   "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.": "Las copias guardadas siguen disponibles aunque se cambie o elimine el cuestionario original y se incluyen en las copias de seguridad. Las copias idénticas comparten una estrella; el contenido modificado puede guardarse por separado.",
   "Saved editor draft": "Borrador guardado del editor",
   "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.": "Guardado localmente. Tú decides si compartes el archivo. Los diagramas adjuntos requieren un asistente que lea imágenes de archivos.",
@@ -1536,5 +1537,22 @@
   "Enable this course in Infinite Learning first.": "Activa primero este curso en Aprendizaje continuo.",
   "Use confidence and review flags": "Usar confianza y marcas de revisión",
   "Use Infinite Learning to review current scheduled questions.": "Usa Aprendizaje continuo para repasar las preguntas programadas actuales.",
-  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "Learning Loop usa ts-fsrs con licencia MIT. Copyright © 2025 OpenSpacedRepetition."
+  "Learning Loop uses ts-fsrs under the MIT license. Copyright © 2025 OpenSpacedRepetition.": "Learning Loop usa ts-fsrs con licencia MIT. Copyright © 2025 OpenSpacedRepetition.",
+  "One small step. A stronger understanding.": "Un pequeño paso. Una comprensión más sólida.",
+  "Study your way": "Estudia a tu manera",
+  "A little review goes a long way.": "Un poco de repaso marca la diferencia.",
+  "Ready when you are.": "Cuando quieras, empezamos.",
+  "Due questions first. New ideas next. Your pace, every day.": "Primero lo pendiente. Después, nuevas ideas. Cada día, a tu ritmo.",
+  "Your learning plan": "Tu plan de aprendizaje",
+  "Enrollment is always your choice.": "Tú decides qué cursos incluir.",
+  "How reviews are scheduled": "Cómo se programan los repasos",
+  "A place for everything you want to learn.": "Un lugar para todo lo que quieres aprender.",
+  "Keyboard": "Teclado",
+  "Choose an answer": "Elegir una respuesta",
+  "Move between questions": "Moverse entre preguntas",
+  "Correct and flagged": "Correctas y marcadas",
+  "Flags mark what to revisit. They do not change your score.": "Las marcas indican qué repasar. No cambian tu puntuación.",
+  "Today’s learning allowance is complete. You can still study from your library.": "Has completado tu cupo de aprendizaje de hoy. Puedes seguir estudiando desde tu biblioteca.",
+  "No review is ready right now. Continue an attempt or study from your library.": "No hay un repaso disponible ahora. Continúa un intento o estudia desde tu biblioteca.",
+  "Saved.": "Guardado."
 }

@@ -2,14 +2,26 @@
 
 ## Unreleased
 
+## Quiznet v1.42.4
+
+Local Windows update, 12 December 2026. The internal stage remains alpha. No public release was requested.
+
+- Preserve the installed 1.42.3 dashboard, library cards, study shortcuts, labeled modes, result breakdown and combined quiz filters. A combined quiz can draw from several filters without duplicates. The slowest filter takes the slowest fifth of timed questions, rounded up and capped at five.
 - Keep other editor cards in place when changing a question, its choices or its media. Render formatted previews when opened and translate the save confirmation.
 - Reuse question cards across daily, saved and mistake practice. Update choices and matching rows in place and support number shortcuts during mistake review.
 - Skip schedule generation when saving individual daily answers. Use a single pass to pick the earliest due card, with library order breaking ties.
 - Separate editor, import, instructions, start, session and result views from the main renderer. Share library lookups, counts and attempt identifiers between processes.
-
 - Open Library search without parsing question bodies. Process formatted prompts in short slices and reuse their text while the dialog stays open. Move through results with the arrow keys and open a match with Enter.
 - Keep the combined quiz plan and pending total intact while filtering banks. Reduce repeated work when filtering history, listing course scores and preparing the Learning Loop dashboard.
 - Update the affected progress markers and jump option after each save. Use indexed question lookup when checking for incomplete responses before submission.
+
+Source checks passed for 162 JavaScript files, pinned offline assets and 1,504 messages in each of three languages. All 218 core tests and 128 Electron workflows passed. The production dependency audit was clean. The development audit reported 11 moderate findings and passed the high-severity threshold. The redacted history scan found no leaks.
+
+All 180 packaged source and asset files matched the tested workspace. The installed 1.42.3 and new 1.42.4 archives loaded isolated copies of the previous library with identical study records. Two offline NSIS installation passes preserved the registration, path and sole Desktop shortcut. The installed app passed version, single-instance and shutdown checks. All 13 study and preference files matched their pre-install SHA256 hashes after verification. A local backup and rollback installer were retained.
+
+The installer is unsigned. The first full-text search in a large formatted bank can take longer while the dialog builds its index. Follow-up work includes continued large-library profiling and reviewing development-tool advisories.
+
+Installer SHA256: `923eb2901551026f01441f55ed6dce16f772c11e0e24a66292f2c22a6002cf0b`.
 
 ## Quiznet v1.42.0
 

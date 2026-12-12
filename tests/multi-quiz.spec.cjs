@@ -19,13 +19,27 @@ async function bank(name){
   await page.getByRole('dialog').getByRole('button',{name:'Timed exam',exact:true}).click();
   await page.getByRole('dialog').getByRole('button',{name:'Start quiz',exact:true}).click();
 }
-test.beforeEach(async()=>{
+test.beforeEach(async({},testInfo)=>{
   profile=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-multi-ui-'));
   const data=core.emptyLibrary();
   for(const course of ['Mathematics','Physics'])core.importPacks(data,core.parseImport(JSON.stringify({course,unit:'Unit',title:course+' bank',sections:[
     {title:'First group',questions:Array.from({length:10},(_,i)=>({prompt:course+' question '+i,options:['Correct','Incorrect'],correctAnswer:0}))},
     {title:'Second group',questions:Array.from({length:10},(_,i)=>({prompt:course+' question '+(10+i),options:['Correct','Incorrect'],correctAnswer:0}))}
   ]})));
+  if(testInfo.title.startsWith('combine all four')){
+    const quiz=data.courses[0].units[0].quizzes[0];
+    const now=Date.parse('2026-12-04T10:00:00Z');
+    core.mutate(data,{type:'start',quizId:quiz.id},now);
+    for(let i=0;i<quiz.questions.length;i++){
+      core.mutate(data,{type:'position',position:i},now);
+      core.mutate(data,{type:'answer',questionId:quiz.questions[i].id,answer:i===0?1:0},now);
+      if(i<=1)core.mutate(data,{type:'flag',questionId:quiz.questions[i].id},now);
+    }
+    core.mutate(data,{type:'position',position:13},now);
+    core.mutate(data,{type:'answer',questionId:quiz.questions[13].id,answer:0},now+12000);
+    core.mutate(data,{type:'finish'},now+12000);
+    core.mutate(data,{type:'savedAdd',source:{source:'result',attemptId:data.attempts[0].id,questionIndex:2}},now+12001);
+  }
   await fs.mkdir(path.join(profile,'data'));
   await fs.writeFile(path.join(profile,'data/library.json'),JSON.stringify(data));
   await launch();
@@ -111,7 +125,7 @@ test('distribute an explicit total and expose insufficient matching questions be
   await expect(page.locator('#composer-total')).toHaveValue('13');
   await expect(page.locator('.composer-source [data-source-count]').first()).toHaveText('7');
   await expect(page.locator('.composer-source [data-source-count]').nth(1)).toHaveText('6');
-  await page.locator('.composer-source').first().locator('[data-source-field=filter]').selectOption('starred');
+  await page.locator('.composer-source').first().getByRole('checkbox',{name:'Starred questions',exact:true}).check();
   await expect(page.getByRole('button',{name:'Review & start',exact:true})).toBeDisabled();
   await expect(page.locator('#composer-status')).toContainText('fewer matching');
   expect(readStoredLibrary(profile).activeSession).toBeNull();
@@ -160,4 +174,41 @@ test('main-process deadlines advance and complete a parked exam while another qu
   expect(completed.pausedSessions).toHaveLength(0);
   expect(completed.attempts[0].score).toBe(1);
   await expect(page.locator('.question-prompt')).toContainText('Physics question 0');
+});
+
+test('combine all four review filters, then finish and verify the exact union',async()=>{
+  await page.getByRole('button',{name:'Combined quiz',exact:true}).click();
+  await page.locator('[data-composer-bank]').first().check();
+  const first=page.locator('.composer-source').first();
+  const checkbox=name=>first.getByRole('checkbox',{name,exact:true});
+  const names=['Incorrect answers','Flagged questions','Starred questions','Longest time'];
+  for(const [key,count] of Object.entries({all:20,mistakes:1,flagged:2,starred:1,longest:1})){
+    await expect(first.locator('[data-filter-count="'+key+'"]')).toHaveText(String(count));
+  }
+  await expect(checkbox('All questions')).toBeChecked();
+  for(const name of names)await checkbox(name).check();
+  await expect(checkbox('All questions')).not.toBeChecked();
+  for(const name of names)await expect(checkbox(name)).toBeChecked();
+  await expect(first.locator('[data-source-field=count]')).toHaveValue('4');
+  await expect(first.locator('[data-source-capacity]')).toContainText('4 matching');
+  await checkbox('All questions').check();
+  for(const name of names)await expect(checkbox(name)).not.toBeChecked();
+  await expect(first.locator('[data-source-field=count]')).toHaveValue('10');
+  for(const name of names)await checkbox(name).check();
+  await page.getByRole('button',{name:'Review & start',exact:true}).click();
+  const dialog=page.getByRole('dialog');
+  for(const name of names)await expect(dialog).toContainText(name);
+  await dialog.getByRole('checkbox',{name:'Shuffle questions',exact:true}).uncheck();
+  await dialog.getByRole('button',{name:'Start quiz',exact:true}).click();
+  for(let i=0;i<4;i++){
+    await page.locator('[data-action=answer][data-index="0"]').click();
+    await page.getByRole('button',{name:i===3?'Finish':'Next',exact:true}).click();
+  }
+  await expect(page.locator('.score-value')).toHaveText('100%');
+  const library=readStoredLibrary(profile);
+  const result=library.attempts.at(-1);
+  expect(result.mixed.combined).toBe(true);
+  expect(result.questions.map(question=>question.prompt)).toEqual([0,1,2,13].map(i=>'Mathematics question '+i));
+  expect(new Set(result.questions.map(q=>q.id)).size).toBe(4);
+  expect(library.courses[0].units[0].quizzes[0].questions).toHaveLength(20);
 });

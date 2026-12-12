@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Contributing](../CONTRIBUTING.md)
 
-**Current status: no open feature batch.** Learning Loop and Infinite Learning were integrated locally, verified with 214 core tests and 121 real Electron workflows, and installed in place as Quiznet v1.42.0. Installer/reinstall and read-only installed-app checks preserved study data, preferences, enrollment and the existing shortcut. No public release was requested or performed. See [LEARNING_LOOP.md](LEARNING_LOOP.md) for design assumptions and [the changelog](../CHANGELOG.md#quiznet-v1420) for delivery evidence.
+**Current status: no open feature batch.** Quiznet v1.42.4 was installed locally on 12 December 2026. The performance and code organization changes retain the 1.42.3 interface and combined quiz filters. All 218 core tests and 128 Electron workflows passed. Installation and reinstallation preserved the library and sole Desktop shortcut. No public release was requested or performed. See the [changelog](../CHANGELOG.md#quiznet-v1424) for verification details.
 
 The owner prefers to collect small changes before a final testing and installation pass. When a new batch is explicitly requested, record its scope, completed work and remaining decisions here.
 
