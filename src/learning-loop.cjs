@@ -1,3 +1,4 @@
+const {questionIndex} = require('./ui/library-access.js');
 const {createHash}=require('node:crypto');
 const {fsrs,createEmptyCard,Rating}=require('ts-fsrs');
 const model=require('./ui/learning-loop-model.js');
@@ -65,7 +66,7 @@ function recordingContext(data,observations){
   }
   const sources=sourceCourses(data,new Set(byQuiz.keys())),items=new Map(),keys=new Set();
   for(const [quizId,source] of sources){
-    const wanted=byQuiz.get(quizId),byId=wanted.length>1?new Map(source.quiz.questions.map(question=>[question.id,question])):null;
+    const wanted=byQuiz.get(quizId),byId=wanted.length>1?questionIndex(source.quiz):null;
     for(const observation of wanted){
       const signature=identity.signature(observation.question);
       let current=byId?byId.get(observation.question.id):source.quiz.questions.find(question=>question.id===observation.question.id);
@@ -150,7 +151,7 @@ function ingestSession(data,session,quiz,indices,now){
   const sources=sourceCourses(data,sourceIds);
   if(!sources.size)return;
   const processed=new Set(session.loopProcessed||[]);
-  const byId=indices.length>1?new Map(quiz.questions.map(question=>[question.id,question])):null;
+  const byId=indices.length>1?questionIndex(quiz):null;
   const observations=[];
   for(const index of indices){
     const id=session.questionIds[index],quizId=session.mixed?.quizIds[index]||session.quizId;

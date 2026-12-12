@@ -1,12 +1,12 @@
 let composerDraft=null;
 const quizComposer=window.QuiznetComposer;
-const attemptKey=session=>session.id||session.quizId+'/'+session.startedAt;
+const attemptKey=window.QuiznetLibrary.sessionKey;
 const unfinishedAttempts=()=>[data.activeSession,...(data.pausedSessions||[])].filter(Boolean);
 
 function savedAttempts(){
   const cards=unfinishedAttempts().map(session=>{
     const quiz=practice.sessionQuiz(data,session);
-    const questions=new Map(quiz.questions.map(q=>[q.id,q]));
+    const questions=window.QuiznetLibrary.questionIndex(quiz);
     const answered=session.questionIds.filter(id=>questionModel.validAnswer(questions.get(id),session.answers[id])).length;
     return `<article class="saved-attempt-row"><div><strong dir="auto">${esc(quiz.title)}</strong><small>${esc(i18n.date(session.startedAt,{dateStyle:"short",timeStyle:"short"}))}</small><p>${trHtml("{answered} of {total} answered",{answered:i18n.number(answered),total:i18n.number(session.questionIds.length)})}</p>${session.exam?`<small>${trHtml("Timed exam continues while you study elsewhere.",{})}</small>`:''}</div><div class="button-row">${button(tr("Resume"),'resumeSession','secondary',`data-id="${esc(attemptKey(session))}"`)}${button(icon('trash'),'discardSession','text icon-button',`data-id="${esc(attemptKey(session))}" aria-label="${trHtml("Discard attempt",{})}"`)}</div></article>`;
   }).join('');

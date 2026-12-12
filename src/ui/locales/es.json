@@ -897,6 +897,7 @@
   "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.": "Guarda tu explicación de esta pregunta. La nota permanece con la pregunta guardada, incluso si se edita el cuestionario original.",
   "Save, restore, recovery points and retention limits": "Guardar, restaurar, copias de recuperación y límites de conservación",
   "Saved": "Guardado",
+  "Saved.": "Guardado.",
   "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.": "Las copias guardadas siguen disponibles aunque se cambie o elimine el cuestionario original y se incluyen en las copias de seguridad. Las copias idénticas comparten una estrella; el contenido modificado puede guardarse por separado.",
   "Saved editor draft": "Borrador guardado del editor",
   "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.": "Guardado localmente. Tú decides si compartes el archivo. Los diagramas adjuntos requieren un asistente que lea imágenes de archivos.",

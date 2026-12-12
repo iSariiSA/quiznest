@@ -15,7 +15,13 @@ test('configure daily review, answer and rate, resume, enforce cap, restore, and
   await page.getByLabel('Daily review limit',{exact:true}).fill('2');await page.getByRole('checkbox',{name:/Everyday mathematics/}).check();await page.getByRole('button',{name:'Save settings',exact:true}).click();
   await expect(page.locator('.daily-stats')).toContainText('New questions');await page.getByRole('button',{name:'Start review',exact:true}).click();
   await expect(page.locator('.katex')).toHaveCount(1);await expect(page.getByRole('button',{name:'Check answer',exact:true})).toBeDisabled();
-  await expect(page.locator('.daily-feedback')).toHaveCount(0);await page.locator('[data-action=reviewChoice][data-index="0"]').click();await page.getByRole('button',{name:'Check answer',exact:true}).click();
+  await expect(page.locator('.daily-feedback')).toHaveCount(0);
+  const prompt=await page.locator('.question-prompt').elementHandle();
+  const choice=page.locator('[data-action=reviewChoice][data-index="0"]');
+  await choice.click();
+  await expect(choice).toHaveAttribute('aria-pressed','true');
+  expect(await prompt.evaluate(node=>node.isConnected)).toBe(true);
+  await page.getByRole('button',{name:'Check answer',exact:true}).click();
   await expect(page.locator('.daily-feedback')).toContainText('Correct');await expect(page.locator('.daily-feedback')).toContainText('Adding two pairs');
   await expect(page.locator('[data-rating=good]')).toContainText('3 days');await expect(page.locator('[data-rating=easy]')).toContainText('7 days');
   await app.close();await launch();await page.getByRole('button',{name:'Daily review',exact:true}).click();await page.getByRole('button',{name:'Continue review',exact:true}).click();

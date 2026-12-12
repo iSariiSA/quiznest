@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Keep other editor cards in place when changing a question, its choices or its media. Render formatted previews when opened and translate the save confirmation.
+- Reuse question cards across daily, saved and mistake practice. Update choices and matching rows in place and support number shortcuts during mistake review.
+- Skip schedule generation when saving individual daily answers. Use a single pass to pick the earliest due card, with library order breaking ties.
+- Separate editor, import, instructions, start, session and result views from the main renderer. Share library lookups, counts and attempt identifiers between processes.
+
 - Open Library search without parsing question bodies. Process formatted prompts in short slices and reuse their text while the dialog stays open. Move through results with the arrow keys and open a match with Enter.
 - Keep the combined quiz plan and pending total intact while filtering banks. Reduce repeated work when filtering history, listing course scores and preparing the Learning Loop dashboard.
 - Update the affected progress markers and jump option after each save. Use indexed question lookup when checking for incomplete responses before submission.

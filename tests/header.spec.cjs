@@ -1,4 +1,4 @@
-const {command}=require('./ui-actions.cjs');
+const {command,launchExactViewport}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const core=require('../src/core.cjs');
@@ -10,8 +10,7 @@ test.beforeEach(async()=>{
   core.importPacks(library,core.parseImport(JSON.stringify({course:'Biology',unit:'Cells',title:'Cell practice',questions:[{prompt:'Where is the nucleus?',options:['Inside the cell','Outside the cell'],correctAnswer:0}]})));
   library.courses[0].units.push({id:'empty-unit',title:'<b>Unstarted unit</b>',quizzes:[]});
   file=path.join(directory,'data/library.json');original=JSON.stringify(library,null,2);await fs.writeFile(file,original);
-  const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;
-  app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();
+  app=await launchExactViewport(electron,directory);page=await app.firstWindow();
   await expect(page.locator('.brand')).toBeVisible();
 });
 test.afterEach(async()=>{

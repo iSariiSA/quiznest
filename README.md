@@ -28,7 +28,7 @@ Organize **Collections → Courses → Units → Quizzes**, create or import que
 | --- | --- |
 | Keep courses organized | Collections, editable icons and colors, pinning, manual order, and long-term/for-now course focus. Library has Cards, Names only and Details views. |
 | Work with different material | Single-answer, multiple-answer, true/false, written and matching questions; embedded images, Markdown, HTML, LaTeX math and highlighted code. |
-| Review regularly | A daily limit and Again/Hard/Good/Easy scheduling, Saved questions with course/unit/quiz filters, and focused mistake practice. |
+| Review regularly | A daily limit and Again/Hard/Good/Easy scheduling, Saved questions with course/unit/quiz filters, and focused mistake practice. Press **1–9** to choose answers in all three review modes. |
 | Keep learning over time | Enroll courses in Infinite Learning for local FSRS scheduling, due/new counts, bounded retries, daily limits and optional temporary graduation. |
 | Learn from a result | Repeated mistakes, question timing, and Markdown reports with flags, stars, notes, and answer confidence. Retry all questions or combine focused groups. |
 | Keep several attempts | Save progress in different quizzes and switch between them from Saved attempts. |

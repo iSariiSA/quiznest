@@ -1,12 +1,23 @@
 // Committed library replacements supply fresh question arrays. Weak keys
 // allow old banks and mixed snapshots to be collected after a switch.
 const quizQuestionIndexes = new WeakMap();
-function quizQuestions(quiz, session) {
+function indexedQuestions(quiz) {
   let byId = quizQuestionIndexes.get(quiz.questions);
   if (!byId) {
-    byId = new Map(quiz.questions.map(question => [question.id, question]));
+    byId = window.QuiznetLibrary.questionIndex(quiz);
     quizQuestionIndexes.set(quiz.questions,byId);
   }
+  return byId;
+}
+
+function currentQuizQuestion() {
+  const session = data.activeSession;
+  const quiz = sessionQuiz();
+  return quiz && indexedQuestions(quiz).get(session.questionIds[session.position]);
+}
+
+function quizQuestions(quiz,session) {
+  const byId = indexedQuestions(quiz);
   return session.questionIds.map(id => byId.get(id));
 }
 
@@ -217,18 +228,6 @@ function updateQuizNavigation(root, session, questions, previous) {
   }
 }
 
-function updateQuizMatching(root, question, answer) {
-  const values = Array.isArray(answer) ? answer : [];
-  let count = 0;
-  for (const select of root.querySelectorAll('[data-response-kind="matching"]')) {
-    const value = values[Number(select.dataset.responseRow)];
-    const matched = Number.isInteger(value);
-    count += Number(matched);
-    select.value = matched ? String(value) : '';
-    select.closest('.matching-row').classList.toggle('has-match',matched);
-  }
-  root.querySelector('.matching-progress').textContent = tr("{value0} of {value1} matched",{value0:count,value1:question.pairs.length});
-}
 
 function updateQuizSurface(root, quiz, session, previous, refreshFeedback = false) {
   const questions = quizQuestions(quiz,session);

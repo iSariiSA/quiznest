@@ -1,10 +1,10 @@
 /* Optional per-attempt presentation and feedback choices; legacy attempts use these defaults. */
 (function(root,factory){
   const api=typeof module==='object'&&module.exports
-    ?factory(require('./question-types.js'),require('./study-aids.js'),require('./timing.js'),require('./question-identity.js'),require('./quiz-modes.js'))
-    :factory(root.QuiznetQuestions,root.QuiznetStudyAids,root.QuiznetTiming,root.QuiznetQuestionIdentity,root.QuiznetQuizModes);
+    ?factory(require('./question-types.js'),require('./study-aids.js'),require('./timing.js'),require('./question-identity.js'),require('./quiz-modes.js'),require('./library-access.js'))
+    :factory(root.QuiznetQuestions,root.QuiznetStudyAids,root.QuiznetTiming,root.QuiznetQuestionIdentity,root.QuiznetQuizModes,root.QuiznetLibrary);
   if(typeof module==='object'&&module.exports)module.exports=api;else root.QuiznetPractice=api;
-})(globalThis,(questions,aids,timing,identity,modes)=>{
+})(globalThis,(questions,aids,timing,identity,modes,library)=>{
   const defaults=Object.freeze({showTotalTimer:true,showQuestionTimer:false,feedback:'review',showNavigator:true,showProgress:true,allowFlags:true,allowNotes:false});
   const displays=[['showTotalTimer','Show total timer'],['showQuestionTimer','Show question timer'],['showNavigator','Question squares'],['showProgress','Progress bar'],['allowFlags','Flag for review']];
   const builtins=[{id:'test',name:'Test yourself',options:{...defaults},shuffle:false},{id:'practice',name:'Practice',options:{...defaults,feedback:'instant',showTotalTimer:false},shuffle:false}];
@@ -102,7 +102,7 @@
       const selected=s.retryScopes[0]==='all'?source.questions:source.questions.filter(q=>ids.has(q.id));
       return retryQuiz(source,selected,retryScope(s,source));
     }
-    for(const c of data.courses)for(const u of c.units){const q=u.quizzes.find(q=>q.id===s.quizId);if(q)return q;}
+    return library.findQuiz(data,s.quizId)?.quiz;
   }
   const answered=(session,q)=>session.practice?.feedback==='instant'?session.checkedQuestionIds.includes(q.id):questions.validAnswer(q,session.answers[q.id]);
   const autoCheck=(settings,question)=>settings?.feedback==='instant'&&!settings.trackConfidence&&questions.typeOf(question).selection==='single';

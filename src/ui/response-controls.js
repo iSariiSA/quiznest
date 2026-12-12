@@ -33,3 +33,16 @@ function questionChoicesContent(q){
  if(type.id==='matching')return `<div class="matching-reference"><section><h3>${esc(tr('Items'))}</h3><ol>${q.pairs.map(pair=>`<li dir="auto">${esc(pair.left)}</li>`).join('')}</ol></section><section><h3>${esc(tr('Matches'))}</h3><ol type="A">${questionModel.matchingOrder(q).map(index=>`<li dir="auto">${esc(q.pairs[index].right)}</li>`).join('')}</ol></section></div>`;
  return q.options.map((option,index)=>`<div><span class="option-letter">${optionLabel(index)}</span>${rich(option,q)}</div>`).join('');
 }
+
+function updateMatchingControls(root, question, answer) {
+  const values = Array.isArray(answer) ? answer : [];
+  let count = 0;
+  for (const select of root.querySelectorAll('[data-response-kind="matching"]')) {
+    const value = values[Number(select.dataset.responseRow)];
+    const matched = Number.isInteger(value);
+    count += Number(matched);
+    select.value = matched ? String(value) : '';
+    select.closest('.matching-row').classList.toggle('has-match',matched);
+  }
+  root.querySelector('.matching-progress').textContent = tr("{value0} of {value1} matched",{value0:count,value1:question.pairs.length});
+}

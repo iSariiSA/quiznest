@@ -27,7 +27,7 @@ function appearancePreviewMarkup(){
  if(appearanceTab==='quiz')markup=quizSurface({title:tr("Robotics · Signals"),questions},questions,previewSession());
  else if(appearanceTab==='review'&&appearanceReviewMode==='daily')markup=dailyReviewSurface({question:q,course:{title:tr("Robotics")},unit:{title:tr("Control systems")},quiz:{title:tr("Signals")}},{answer:appearanceDemo.reviewAnswer,checked:appearanceDemo.reviewChecked},{done:appearanceDemo.reviewDone,state:{limit:20}},{hard:1,good:3,easy:7});
  else if(appearanceTab==='review'){const answer=questionModel.isChoice(q)?1:q.type==='written-answer'?tr('The wheels'):q.pairs.map((_,index)=>(index+1)%q.pairs.length);markup=`<p class="eyebrow">${trHtml("Quiz complete",{})}</p><section class="result-summary"><div><h1>${trHtml("Robotics · Signals",{})}</h1><span>${trHtml("4 / 6 correct · Time 03:42",{})}</span></div><strong class="score-value">67%</strong></section><div class="review-list">${reviewCard(q,0,{id:'appearance-result',answers:[answer],questionTimesMs:[42000],timingMode:'active'})}</div>`;}
- else if(appearanceTab==='editor')markup=`<div class="appearance-preview-editor"><label>${trHtml("Quiz title",{})}<input data-editor="title" value="${esc(tr("Robotics · Signals"))}" readonly></label>${editorQuestion({...q,code:q.code||'if sensor.ready:\n    move_forward()',codeLanguage:q.codeLanguage||'python'},0,1)}</div>`;
+ else if(appearanceTab==='editor')markup=`<div class="appearance-preview-editor"><label>${trHtml("Quiz title",{})}<input data-editor="title" value="${esc(tr("Robotics · Signals"))}" readonly></label>${editorQuestion({...q,code:q.code||'if sensor.ready:\n    move_forward()',codeLanguage:q.codeLanguage||'python'},0,1,true)}</div>`;
  else markup=`<div class="appearance-library-sample"><h1>${trHtml("Library",{})}</h1><nav class="library-collections" aria-label="${trHtml("Sample collections",{})}"><span class="sample-collection active">${trHtml("All",{})}</span><span class="sample-collection">${trHtml("Interests",{})}</span><span class="sample-collection">${trHtml("University",{})}</span></nav><h2>${trHtml("Robotics",{})}</h2>${quizRow({id:'appearance-quiz-a',title:tr("Signals & sensors"),questions},{id:'appearance-course'},{id:'appearance-unit'})}${quizRow({id:'appearance-quiz-b',title:tr("Control systems"),questions:questions.slice(0,4)},{id:'appearance-course'},{id:'appearance-unit'})}<h2>Python</h2>${quizRow({id:'appearance-quiz-c',title:tr("Functions & loops"),questions},{id:'appearance-course'},{id:'appearance-unit'})}</div>`;
  return isolateAppearanceMarkup(markup);
 }
@@ -50,8 +50,23 @@ function appearanceResponseInput(control){
  if(!appearanceDemo)resetAppearanceSample();const q=appearanceQuestions().find(question=>question.id===control.dataset.responseQuestion);if(!q)return true;
  const review=appearanceTab==='review'&&appearanceReviewMode==='daily',answer=responseValue(q,review?appearanceDemo.reviewAnswer:appearanceDemo.answers[q.id],control);
  if(review)appearanceDemo.reviewAnswer=answer;else appearanceDemo.answers[q.id]=answer;
- if(control.dataset.responseKind==='matching'){const stage=control.closest('.appearance-preview-canvas'),row=control.dataset.responseRow;refreshAppearancePreview();stage?.querySelector('[data-response-row="'+row+'"]')?.focus({preventScroll:true});}
- else{for(const field of document.querySelectorAll('.appearance-preview-canvas [data-response-kind="written"]'))if(field!==control&&field.dataset.responseQuestion===q.id)field.value=answer;for(const check of document.querySelectorAll('.appearance-preview-canvas [data-preview-action="reviewCheck"]'))check.disabled=!questionModel.validAnswer(q,answer);}
+ const matching=control.dataset.responseKind==='matching';
+ if(matching&&!review){
+   // The quiz sample also has a progress bar, numbered markers and a jump list.
+   const stage=control.closest('.appearance-preview-canvas'),row=control.dataset.responseRow;
+   refreshAppearancePreview();
+   stage?.querySelector('[data-response-row="'+row+'"]')?.focus({preventScroll:true});
+   return true;
+ }
+ for(const stage of document.querySelectorAll('.appearance-preview-canvas')){
+   const group=stage.querySelector('[data-response-root="preview"]');
+   const field=group?.querySelector('[data-response-question]');
+   if(field?.dataset.responseQuestion!==q.id)continue;
+   if(matching)updateMatchingControls(group,q,answer);
+   else if(field!==control)field.value=answer;
+   const check=stage.querySelector('[data-preview-action="reviewCheck"]');
+   if(check)check.disabled=!questionModel.validAnswer(q,answer);
+ }
  return true;
 }
 function expandAppearancePreview(){showModal(tr("{value0} appearance preview",{value0:appearanceTabs().find(([id])=>id===appearanceTab)[1]}),appearancePreviewStage(),button(tr("Close preview"),'closeModal','secondary'),null,true);document.querySelector('.modal').classList.add('appearance-preview-dialog');}
@@ -77,4 +92,3 @@ document.addEventListener('change',async event=>{
  const positions=[...document.querySelectorAll('.appearance-controls,.appearance-preview-canvas')].map(el=>[el.className,el.scrollTop]);
  try{let value;if(control.dataset.qaDefault)value=control.checked?'':document.getElementById('qa-'+key).value;else value=control.type==='checkbox'?control.checked:Object.hasOwn(quizAppearanceModel.numbers,key)?Number(control.value):control.value;await updateQuizAppearance({[key]:value});render();for(const [className,top] of positions)document.getElementsByClassName(className)[0]?.scrollTo(0,top);document.getElementById(control.id)?.focus({preventScroll:true});}catch(error){render();toast(error.message);}finally{busy=false;}
 });
-

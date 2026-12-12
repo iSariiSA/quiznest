@@ -17,7 +17,9 @@ async function shot(name){await page.evaluate(()=>new Promise(resolve=>requestAn
 function control(context,kind){return page.locator((kind==='written'?'textarea':'select')+'[data-response-context="'+context+'"][data-response-kind="'+kind+'"]');}
 async function respond(q,value,context='quiz'){
  if(q.type==='written-answer'){await control(context,'written').fill(value);await expect(control(context,'written')).toHaveValue(value);return;}
+ const original=await control(context,'matching').first().elementHandle();
  for(let row=0;row<q.pairs.length;row++){await control(context,'matching').filter({has:page.locator('option')}).nth(row).selectOption(value[row]===null?'':String(value[row]));await expect(control(context,'matching').nth(row)).toHaveValue(value[row]===null?'':String(value[row]));}
+ expect(await original.evaluate(node=>node.isConnected)).toBe(true);
 }
 async function quizQuestion(){const d=await library(),s=d.activeSession;return s.sourceAttemptId?d.attempts.find(a=>a.id===s.sourceAttemptId).questions.find(q=>q.id===s.questionIds[s.position]):d.courses.flatMap(c=>c.units.flatMap(u=>u.quizzes.flatMap(q=>q.questions))).find(q=>q.id===s.questionIds[s.position]);}
 async function finishQuizAnswer(q,answer,correct){

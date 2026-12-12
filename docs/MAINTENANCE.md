@@ -23,10 +23,16 @@ Release names and stages are defined in [RELEASES.md](RELEASES.md); feature plan
 | `src/localization.cjs` | Bundled language messages for native file-dialog labels |
 | `scripts/release.cjs` | Repository release names and validated package metadata; build tooling only |
 | `src/preload.cjs` | Narrow renderer API |
-| `src/ui/renderer.js` | App navigation, action routing and editor |
+| `src/ui/renderer.js` | App startup, navigation, shared dialogs and action routing. Load this script last in `index.html` so initial rendering can use every view. |
+| `src/ui/library-access.js` | Read-only library traversal, counts, quiz lookup, question indexes and legacy attempt keys shared by both processes |
+| `src/ui/library-search.js` | Dialog-scoped search index, cooperative search and keyboard navigation |
+| `src/ui/destinations.js`, `src/ui/instructions-view.js`, `src/ui/import-view.js` | Destination selection, instruction form and import preview |
+| `src/ui/start-view.js`, `src/ui/quiz-session-view.js`, `src/ui/result-view.js` | Start options, committed session updates, finish checks and results |
 | `src/ui/quiz-view.js` | Quiz presentation and in-place updates to answers, feedback and question navigation |
-| `src/ui/response-controls.js`, `src/ui/response-entry.js` | Shared written/matching controls and serialized pending-answer saves |
-| `src/ui/editor-responses.js` | Authoring accepted answers and matching pairs, with type-switch draft retention |
+| `src/ui/review-controls.js` | Shared question cards, choices, checks and shortcuts for Daily Review, Saved practice and the Mistake notebook |
+| `src/ui/response-controls.js`, `src/ui/response-entry.js` | Shared written and matching controls, control locking and serialized pending-answer saves |
+| `src/ui/editor-view.js`, `src/ui/editor-responses.js` | Question editing, on-demand previews, recovery drafts and type-switch draft retention |
+| `src/ui/icons.js`, `src/ui/updates-view.js` | Local icon definitions and the update preferences and reminder UI |
 | `src/ui/languages.js`, `src/ui/i18n.js`, `src/ui/locales/` | Language registry, formatting/fallback and offline interface messages |
 | `scripts/sync-locales.cjs` | Catalog parity, placeholders, plural categories, display-message coverage and generated browser assets |
 | `src/ui/question-types.js` | Shared type catalog, choice limits/labels, answer validation, selection, and scoring |
@@ -44,6 +50,8 @@ Release names and stages are defined in [RELEASES.md](RELEASES.md); feature plan
 | `src/sample.cjs` | Disposable demo material for a new library |
 
 ## Storage and compatibility
+
+The renderer rebuilds the current editor page when the question list changes. Edits within a question replace only that card and restore its open preview and exact code text. Daily Review uses the current question and daily allowance for individual saves. Its summary scans selected banks in library order and chooses the earliest due question, preserving the first match on ties. Home and Daily Review share a clock for local day changes and upcoming due times.
 
 The first-run seed creates one collection, course, unit and ten-question showcase quiz from `src/showcase.json`. Quiznet seeds a new profile only when the database, initialization marker, legacy library and recognized recovery copies are absent.
 

@@ -927,6 +927,7 @@
   "Save your own explanation for this question. This note stays with the saved question, including after edits to the original quiz.": "احفظ شرحك الخاص لهذا السؤال. تبقى الملاحظة مع السؤال المحفوظ، حتى بعد تعديل الاختبار الأصلي.",
   "Save, restore, recovery points and retention limits": "الحفظ والاستعادة ونسخ الاسترداد وحدود الاحتفاظ",
   "Saved": "محفوظ",
+  "Saved.": "تم الحفظ.",
   "Saved copies stay available after the original quiz changes or is deleted. They are included in your library backups. Unchanged copies share one star; changed question content can be saved separately.": "تبقى النسخ المحفوظة متاحة بعد تغيير الاختبار الأصلي أو حذفه، وتُضمّن في نسخ المكتبة الاحتياطية. تشترك النسخ المتطابقة في نجمة واحدة؛ ويمكن حفظ المحتوى المعدّل بشكل مستقل.",
   "Saved editor draft": "مسودة محرر محفوظة",
   "Saved locally. You choose whether to share the file. Embedded diagrams require an agent that can read image data from files.": "حُفظ محليًا. أنت من يقرر مشاركة الملف. تتطلب الرسوم المضمنة مساعدًا يستطيع قراءة بيانات الصور من الملفات.",

@@ -22,7 +22,9 @@ test('mixed question editor, answer toggles, restart, exact scoring, export and 
   await section.getByRole('checkbox',{name:'Option A',exact:true}).check();
   await section.getByRole('checkbox',{name:'Option J',exact:true}).check();
   // Binary mode has two editable labels, and returning restores the longer draft.
+  await expect(section.locator('.preview-content')).toBeEmpty();
   await section.getByLabel('Question type').selectOption('true-false');
+  await expect(section.getByLabel('Question type')).toBeFocused();
   await expect(section.locator('[data-editor="option"]')).toHaveCount(2);
   await expect(section.getByRole('button',{name:'Add option',exact:true})).toHaveCount(0);
   await section.getByLabel('Question type').selectOption('multiple-answer');
@@ -33,7 +35,9 @@ test('mixed question editor, answer toggles, restart, exact scoring, export and 
   await expect(section.getByRole('checkbox',{name:'Option I',exact:true})).toBeChecked();
   await page.getByRole('button',{name:'Add question',exact:true}).click();
   section=page.locator('.editor-question').nth(1);
+  const firstQuestion=await page.locator('.editor-question').first().elementHandle();
   await section.getByLabel('Question type').selectOption('true-false');
+  expect(await firstQuestion.evaluate(node=>node.isConnected)).toBe(true);
   await section.locator('[data-editor="prompt"]').fill('الماء سائل في درجة حرارة الغرفة.');
   await section.locator('[data-editor="option"][data-option="0"]').fill('صحيح');
   await section.locator('[data-editor="option"][data-option="1"]').fill('خطأ');

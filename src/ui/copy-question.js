@@ -25,7 +25,7 @@ function questionClipboard(q){
 function copyQuestionButton(attrs='',q,extra=''){return `<div class="question-actions">${button(tr('Copy question'),'copyQuestion','text',attrs)}${q?savedQuestionButton(attrs,q):''}${studyAidButton(attrs,q)}${extra}</div>`;}
 function questionFromButton(button){
   const source=button.dataset.copySource;let q;
-  if(source==='quiz'){const s=data.activeSession;q=sessionQuiz()?.questions.find(q=>q.id===s?.questionIds[s.position]);}
+  if(source==='quiz')q=currentQuizQuestion();
   else if(source==='result')q=data.attempts.find(a=>a.id===button.dataset.attempt)?.questions[Number(button.dataset.index)];
   else if(source==='daily')q=window.QuiznetDailyReview.current(data)?.question;
   else if(source==='notebook')q=notebookState.items.find(e=>e.key===button.dataset.key)?.question;

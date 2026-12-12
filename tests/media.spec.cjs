@@ -1,5 +1,5 @@
 const {readStoredLibrary}=require('./fixtures/storage.cjs');
-const {command}=require('./ui-actions.cjs');
+const {command,launchExactViewport}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises');
 const path=require('node:path');
@@ -8,8 +8,7 @@ const {sampleLibrary}=require('./fixtures/choice-library.cjs');
 const example=require('../examples/images-html.json');
 let app,page,directory;
 async function launch() {
-  const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;
-  app=await electron.launch({executablePath:process.env.QUIZNET_ELECTRON_PATH||undefined,args:[path.resolve(__dirname,'..')],env});
+  app=await launchExactViewport(electron,directory);
   page=await app.firstWindow();await expect(page.locator('.brand')).toBeVisible();await page.getByRole('button',{name:'Library',exact:true}).click();
 }
 async function openMenu(item) { await command(page,item); }

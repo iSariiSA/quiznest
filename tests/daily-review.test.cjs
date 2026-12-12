@@ -60,3 +60,37 @@ test('serialized ratings commit once, survive restart and restore, and failed wr
     const reopened=new Store(dir);await reopened.load();assert.equal(review.summary(reopened.data,base).done,1);const saved=structuredClone(reopened.data);await reopened.replace(saved);assert.deepEqual(reopened.data,saved);
   }finally{await fs.rm(dir,{recursive:true,force:true});}
 });
+
+test('daily summary prioritizes the earliest due time, preserves ties and skips unrelated banks',()=>{
+  const data=fixture();
+  setup(data);
+  const quiz=data.courses[0].units[0].quizzes[0];
+  const [first,second]=quiz.questions;
+  const other={id:'other',get questions(){throw new Error('Read an unselected question bank');}};
+  data.courses[0].units[0].quizzes.unshift(other);
+  const state=data.dailyReview;
+  state.cards=[{questionId:second.id,due:base},{questionId:first.id,due:base}];
+  assert.equal(review.summary(data,base).next.question,first);
+  state.cards[0].due=base-1;
+  assert.equal(review.summary(data,base).next.question,second);
+  state.cards[1].due=base+1000;
+  const info=review.summary(data,base);
+  assert.equal(info.due,1);
+  assert.equal(info.nextDue,base+1000);
+  assert.equal(info.total,2);
+  const token=begin(data);
+  assert.equal(review.current(data).question,second);
+  answer(data,token,[0,2]);
+  assert.equal(state.active.checked,true);
+});
+
+test('review saves validate the current question and allowance without walking the schedule',()=>{
+  const data=fixture();
+  setup(data,1);
+  const token=begin(data);
+  Object.defineProperty(data.dailyReview,'cards',{get(){throw new Error('Read the whole schedule');}});
+  review.mutate(data,{type:'reviewAnswer',token,answer:0},base);
+  review.mutate(data,{type:'reviewCheck',token},base);
+  data.dailyReview.days=[{date:review.dayKey(base),count:1}];
+  assert.throws(()=>review.mutate(data,{type:'reviewCheck',token},base),/Daily limit/);
+});

@@ -1,3 +1,4 @@
+const {counts:libraryCounts} = require('./ui/library-access.js');
 const { app, BrowserWindow, ipcMain, dialog, session, shell, Menu, clipboard, nativeTheme } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs/promises');
@@ -151,8 +152,8 @@ if(primaryInstance) app.whenReady().then(async()=>{
     const snapshots=await store.recovery.list(),entries=await Promise.all([['Library',store.file],['Recovery copy',store.closeBackup],['Editor draft',store.recovery.draftFile],['Device preferences',display.file],['Update preferences',path.join(app.getPath('userData'),'updates.json')]].map(async([name,file])=>({name,bytes:await stat(file)})));
     const legacyBytes=await stat(store.legacyFile)+await stat(store.legacyFile+'.bak');
     if(legacyBytes)entries.push({name:'Legacy library files',bytes:legacyBytes});
-    entries.push({name:'Recovery points',bytes:snapshots.reduce((n,s)=>n+s.bytes,0)});const quizzes=data.courses.flatMap(c=>c.units.flatMap(u=>u.quizzes));
-    return {entries,total:entries.reduce((n,e)=>n+e.bytes,0),snapshots:snapshots.length,courses:data.courses.length,quizzes:quizzes.length,questions:quizzes.reduce((n,q)=>n+q.questions.length,0),sessions:data.attempts.length};
+    entries.push({name:'Recovery points',bytes:snapshots.reduce((n,s)=>n+s.bytes,0)});
+    return {entries,total:entries.reduce((n,e)=>n+e.bytes,0),snapshots:snapshots.length,...libraryCounts(data),sessions:data.attempts.length};
   }));
   handle('historyRemovalPreview',ids=>store.inspect(data=>{const rows=historyManagement.removable(data,ids),token=addPending({type:'historyRemoval',ids:[...ids]});return {token,count:rows.length,titles:rows.slice(0,5).map(a=>a.title)};}));
   handle('historyMistakes',(filter,page)=>store.historyMistakes(filter,page));
@@ -178,7 +179,7 @@ if(primaryInstance) app.whenReady().then(async()=>{
   handle('backupHistory',()=>store.inspect(()=>store.recovery.list()));
   handle('createSnapshot',()=>store.inspect(async data=>{await store.recovery.snapshot(data);return store.recovery.list();}));
   handle('checkLibrary',()=>store.check());
-  handle('snapshotPreview',id=>store.inspect(async()=>{const library=await store.recovery.readSnapshot(id);if(library.activeSession?.timing)library.activeSession.timing.runningSince=null;const token=addPending({type:'restore',library});return {token,filename:'Saved backup',courses:library.courses.length,quizzes:library.courses.flatMap(c=>c.units.flatMap(u=>u.quizzes)).length};}));
+  handle('snapshotPreview',id=>store.inspect(async()=>{const library=await store.recovery.readSnapshot(id);if(library.activeSession?.timing)library.activeSession.timing.runningSince=null;const token=addPending({type:'restore',library});return {token,filename:'Saved backup',courses:library.courses.length,quizzes:libraryCounts(library).quizzes};}));
   handle('instructions',async(action,preferences)=>{
     if(!['save','copy'].includes(action))throw new Error('Choose Save Markdown or Copy instructions.');
     const markdown=instructions.generate(preferences);
@@ -251,7 +252,7 @@ if(primaryInstance) app.whenReady().then(async()=>{
     const library=core.validateLibrary(raw);
     if(library.activeSession?.timing)library.activeSession.timing.runningSince=null;
     const token=addPending({type:'restore',library});
-    return {token,filename:path.basename(selected.file),courses:library.courses.length,quizzes:library.courses.flatMap(c=>c.units.flatMap(u=>u.quizzes)).length};
+    return {token,filename:path.basename(selected.file),courses:library.courses.length,quizzes:libraryCounts(library).quizzes};
   });
   handle('restoreConfirm',async token=>{
     const item=pending.get(token);if(item?.type!=='restore')throw new Error('Choose the backup again.');

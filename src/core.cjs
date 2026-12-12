@@ -1,3 +1,4 @@
+const {findQuiz, questionIndex, sessionKey} = require('./ui/library-access.js');
 const { randomUUID } = require('node:crypto');
 const { MAX_HTML_LENGTH, imageData } = require('./ui/content-policy.js');
 const questionModel = require('./ui/question-types.js');
@@ -338,13 +339,6 @@ function validateLibrary(raw) {
   if(raw.savedQuestions!==undefined)library.savedQuestions=savedQuestions.validate(raw.savedQuestions,question);
   return library;
 }
-function findQuiz(data, quizId) {
-  for (const course of data.courses) for (const unit of course.units) {
-    const quiz = unit.quizzes.find(q => q.id === quizId);
-    if (quiz) return { course, unit, quiz };
-  }
-  return null;
-}
 function planDestination(data, target, fallback) {
   if (target !== undefined && (!target || typeof target !== 'object' || Array.isArray(target))) throw new Error('Choose a valid destination.');
   const t=target||{},keys=['courseId','courseTitle','unitId','unitTitle'];
@@ -556,7 +550,7 @@ function mutateCurrent(data, action, now=Date.now()) {
         }
       }
       if(exam)questionIds=questionIds.slice(0,exam.count);
-      const byId=new Map(quiz.questions.map(q=>[q.id,q])),selected=questionIds.map(id=>byId.get(id));
+      const byId=questionIndex(quiz),selected=questionIds.map(id=>byId.get(id));
       const optionOrders=options?.shuffleAnswers?Object.fromEntries(selected.filter(questionModel.isChoice).map(q=>{const order=q.options.map((_,i)=>i);for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]];}return [q.id,order];})):null;
       const session={id:id(),quizId:quiz.id,questionIds,answers:{},position:0,startedAt:new Date(now).toISOString(),...(optionOrders?{optionOrders}:{}),...(source?{sourceAttemptId:source.id}:{}),...(retryScopes?{retryScopes}:{}),...(options?{practice:options,...(options.feedback==='instant'?{checkedQuestionIds:[]}: {})}:{})};
       if(exam)session.exam={...exam,...(exam.sections?{sectionIndex:0,waiting:false}:{}),deadlineAt:now+modes.sectionMillis(exam.sections?.[0].minutes??exam.minutes)};
@@ -656,7 +650,7 @@ function mutateCurrent(data, action, now=Date.now()) {
         if(action.deadlineAt!==undefined&&now<examState.deadlineAt)return data;
       }
       const q=practice.sessionQuiz(data,s);
-      const byId=new Map(q.questions.map(item=>[item.id,item])),questions=s.questionIds.map(key=>byId.get(key)),checked=new Set(s.checkedQuestionIds);
+      const byId=questionIndex(q),questions=s.questionIds.map(key=>byId.get(key)),checked=new Set(s.checkedQuestionIds);
       if (questions.some(item=>!item||!s.exam&&!questionModel.validAnswer(item,s.answers[item.id]))) throw new Error('Answer every question before finishing.');
       if(s.practice?.feedback==='instant'&&s.questionIds.some(key=>!checked.has(key)))throw new Error('Check every answer before finishing.');
       const completed=Math.min(now,s.exam?.deadlineAt??now);
@@ -692,9 +686,6 @@ function mutateCurrent(data, action, now=Date.now()) {
 
 function sessions(data) {
   return [data.activeSession,...(data.pausedSessions||[])].filter(Boolean);
-}
-function sessionKey(session) {
-  return session.id || session.quizId + '/' + session.startedAt;
 }
 function pauseSession(session,now) {
   timing.settle(session,Math.min(now,session.exam?.deadlineAt??now));

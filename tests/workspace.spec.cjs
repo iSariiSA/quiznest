@@ -1,4 +1,4 @@
-const {command}=require('./ui-actions.cjs');
+const {command,launchExactViewport}=require('./ui-actions.cjs');
 const {test,expect,_electron:electron}=require('@playwright/test');
 const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
 const {sampleLibrary}=require('./fixtures/choice-library.cjs');
@@ -6,8 +6,7 @@ let app,page,directory;
 test.beforeEach(async()=>{
   directory=await fs.mkdtemp(path.join(os.tmpdir(),'quiznet-workspace-'));
   await fs.mkdir(path.join(directory,'data'),{recursive:true});await fs.writeFile(path.join(directory,'data/library.json'),JSON.stringify(sampleLibrary()));
-  const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;
-  app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();
+  app=await launchExactViewport(electron,directory);page=await app.firstWindow();
   await expect(page.locator('.brand')).toBeVisible();await page.getByRole('button',{name:'Library',exact:true}).click();
 });
 test.afterEach(async()=>{

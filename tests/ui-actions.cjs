@@ -37,4 +37,15 @@ async function isolateClipboard(app){
     clipboard.readText=()=>text;
   });
 }
-module.exports={command,isolateClipboard};
+// At fractional Windows scaling, a 760 DIP minimum can round to a 762 CSS
+// pixel viewport. Pin only tests which assert exact CSS pixel dimensions.
+function launchExactViewport(electron,directory) {
+  const env={...process.env,QUIZNET_TEST_DATA:directory};
+  delete env.ELECTRON_RUN_AS_NODE;
+  return electron.launch({
+    executablePath:process.env.QUIZNET_ELECTRON_PATH||undefined,
+    args:['--force-device-scale-factor=1',require('node:path').resolve(__dirname,'..')],
+    env
+  });
+}
+module.exports={command,isolateClipboard,launchExactViewport};

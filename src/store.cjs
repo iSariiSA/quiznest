@@ -1,3 +1,4 @@
+const {counts:libraryCounts} = require('./ui/library-access.js');
 const fs=require('node:fs/promises');
 const path=require('node:path');
 const {randomUUID}=require('node:crypto');
@@ -19,6 +20,10 @@ function copySession({mixedQuestions,...state},keepQuestions=true){
   return session;
 }
 
+function counts(library) {
+  return {...libraryCounts(library), attempts:library.attempts.length};
+}
+
 async function exists(file) {
   try{await fs.access(file);return true;}
   catch(error){if(missing(error))return false;throw error;}
@@ -28,11 +33,6 @@ async function readBackup(file) {
   return core.validateLibrary(JSON.parse(await fs.readFile(file,'utf8')));
 }
 
-function counts(library) {
-  const quizzes=library.courses.flatMap(course=>course.units.flatMap(unit=>unit.quizzes));
-  return {courses:library.courses.length,quizzes:quizzes.length,
-    questions:quizzes.reduce((total,quiz)=>total+quiz.questions.length,0),attempts:library.attempts.length};
-}
 
 class Store {
   constructor(directory) {

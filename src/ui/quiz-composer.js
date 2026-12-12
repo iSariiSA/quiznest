@@ -1,15 +1,13 @@
 /* Shared preview and sampling rules for cross-course practice. */
 (function(root,factory){
   const api=typeof module==='object'&&module.exports
-    ?factory(require('./question-identity.js'),require('./question-types.js'))
-    :factory(root.QuiznetQuestionIdentity,root.QuiznetQuestions);
+    ?factory(require('./question-identity.js'),require('./question-types.js'),require('./library-access.js'))
+    :factory(root.QuiznetQuestionIdentity,root.QuiznetQuestions,root.QuiznetLibrary);
   if(typeof module==='object'&&module.exports)module.exports=api;else root.QuiznetComposer=api;
-})(globalThis,(identity,questions)=>{
+})(globalThis,(identity,questions,library)=>{
   const filters={all:'All questions',mistakes:'Incorrect answers',flagged:'Flagged questions',starred:'Starred questions',longest:'Longest time'};
   const distributions={random:'Across the bank',ranges:'By question ranges',sections:'By imported groups'};
-  function banks(data){
-    return data.courses.flatMap(course=>course.units.flatMap(unit=>unit.quizzes.map(quiz=>({course,unit,quiz}))));
-  }
+  const {banks}=library;
   function signals(data){
     const result=new Map();
     function entry(quizId,q){
@@ -52,7 +50,7 @@
   function integer(value,min,max){return Number.isInteger(value)&&value>=min&&value<=max;}
   const noSignals={get:()=>({})};
   function inspect(data,source,history){
-    const bank=banks(data).find(({quiz})=>quiz.id===source?.quizId);
+    const bank=library.findQuiz(data,source?.quizId);
     if(!bank||!Object.hasOwn(filters,source.filter)||!Object.hasOwn(distributions,source.distribution))throw new Error('Choose an available bank and a selection method.');
     const {quiz}=bank;
     history??=source.filter==='all'?noSignals:signals(data);

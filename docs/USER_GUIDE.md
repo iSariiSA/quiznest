@@ -257,7 +257,8 @@ Only published releases with the expected installer can be detected. A local dev
 | Shortcut | Action |
 | --- | --- |
 | Ctrl + K | Search courses, quizzes, units, and question text (close the current dialog first) |
-| 1–9 | Select or toggle the corresponding answer while taking a quiz |
+| 1–9 | Select or toggle a choice in a quiz, Daily Review, Saved practice or mistake review |
+| Up / down arrows, Enter | Move through Library search results and open a match |
 | Tab, Shift + Tab, Space / Enter | Reach and select any choice, including beyond the first nine |
 | Left / right arrows | Move between questions |
 | Escape | Close a dialog |
