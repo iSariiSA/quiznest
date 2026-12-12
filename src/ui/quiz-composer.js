@@ -13,9 +13,10 @@
   function signals(data){
     const result=new Map();
     function entry(quizId,q){
-      const key=JSON.stringify([quizId,identity.signature(q)]);
-      if(!result.has(key))result.set(key,{flagged:false,time:0,latest:-Infinity,incorrect:false});
-      return result.get(key);
+      if (!result.has(quizId)) result.set(quizId,new Map());
+      const bank = result.get(quizId), key = identity.signature(q);
+      if (!bank.has(key)) bank.set(key,{flagged:false,time:0,latest:-Infinity,incorrect:false});
+      return bank.get(key);
     }
     for(const attempt of data.attempts){
       const flags=new Set(attempt.flaggedIndices||[]),completed=Date.parse(attempt.completedAt);
@@ -32,17 +33,21 @@
     const byId=new Map(banks(data).map(({quiz})=>[quiz.id,quiz]));
     for(const session of [data.activeSession,...(data.pausedSessions||[])].filter(Boolean)){
       const snapshot=session.mixedQuestions||data.attempts.find(a=>a.id===session.sourceAttemptId)?.questions||byId.get(session.quizId)?.questions||[];
+      const flags=new Set(session.flaggedQuestionIds);
       const positions=new Map(session.questionIds.map((id,index)=>[id,index]));
       for(const q of snapshot){
         const index=positions.get(q.id);
         if(index===undefined)continue;
         const state=entry(session.mixed?.quizIds[index]||session.quizId,q);
-        state.flagged ||= session.flaggedQuestionIds?.includes(q.id)===true;
+        state.flagged ||= flags.has(q.id);
         state.time=Math.max(state.time,session.timing?.questionMs?.[q.id]||0);
       }
     }
     const starred=new Set((data.savedQuestions?.items||[]).map(item=>identity.signature(item.question)));
-    return {get:(quizId,q)=>({...result.get(JSON.stringify([quizId,identity.signature(q)])),starred:starred.has(identity.signature(q))})};
+    return {get(quizId,q) {
+      const key = identity.signature(q);
+      return {...result.get(quizId)?.get(key),starred:starred.has(key)};
+    }};
   }
   function integer(value,min,max){return Number.isInteger(value)&&value>=min&&value<=max;}
   const noSignals={get:()=>({})};

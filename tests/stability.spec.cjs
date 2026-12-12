@@ -54,6 +54,11 @@ test('10,000-question quizzes can be edited, reviewed, navigated, saved and resu
   await replaceStoredLibrary(directory,data);
   const launch=async()=>{const env={...process.env,QUIZNET_TEST_DATA:directory};delete env.ELECTRON_RUN_AS_NODE;app=await electron.launch({args:[path.resolve(__dirname,'..')],env});page=await app.firstWindow();await expect(page.locator('.brand')).toBeVisible();await page.getByRole('button',{name:'Library',exact:true}).click();};
   await launch();const failures=[];page.on('pageerror',error=>failures.push(error.message));
+  await page.keyboard.press('Control+k');
+  const input=page.locator('#search-input');
+  await input.fill('Question 10000:');
+  await expect(page.locator('.search-result strong')).toHaveText('Large desktop quiz');
+  await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'History',exact:true}).click();await page.locator('.history-row').click();await expect(page.locator('.review-card')).toHaveCount(50);await page.getByLabel('Review questions',{exact:true}).selectOption('199');await expect(page.locator('.review-card').last()).toContainText('Question 10000:');
   await page.getByRole('button',{name:'Library',exact:true}).first().click();await page.locator('.course-row button').click();
   await page.getByRole('button',{name:'Options for Large desktop quiz',exact:true}).click();await page.getByRole('menuitem',{name:'Edit…',exact:true}).click();await expect(page.locator('.editor-question')).toHaveCount(25);await page.getByLabel('Edit questions',{exact:true}).selectOption('399');await expect(page.locator('.editor-question').last()).toContainText('QUESTION 10000');
@@ -69,6 +74,10 @@ test('10,000-question quizzes can be edited, reviewed, navigated, saved and resu
   },{timeout:20000,message:'Expected the 10,000-question editor to finish saving without an error'}).toBe('saved');
   const savedQuestions=(await page.evaluate(async()=>(await window.quiznet.get()).library)).courses[0].units[0].quizzes[0].questions;
   expect(savedQuestions).toHaveLength(10000);expect(savedQuestions[9999].prompt).toBe('Question 10000: is two still even?');
+  await page.keyboard.press('Control+k');
+  await input.fill('still even?');
+  await expect(page.locator('.search-result strong')).toHaveText('Large desktop quiz');
+  await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Start Large desktop quiz',exact:true}).click();await page.getByRole('button',{name:'Start quiz',exact:true}).click();
   await expect(page.locator('.question-square')).toHaveCount(100);await page.getByLabel('Go to question',{exact:true}).selectOption('9999');await expect(page.locator('.question-prompt')).toContainText('Question 10000:');
   await page.locator('[data-action=answer][data-index="0"]').click();await expect(page.locator('[data-action=answer][data-index="0"]')).toHaveAttribute('aria-pressed','true');

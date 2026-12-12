@@ -69,7 +69,7 @@ Updates use the same installer, installation and Desktop shortcut. Existing libr
 
 ### Add your material
 
-Choose **New quiz** for **Write manually**, **Import file**, or **Prepare with an agent**. Select its course and unit before saving. In Library, **+** creates quizzes, courses and collections; **⋯** holds organization commands. **Ctrl + K** searches courses, units, quizzes and question text.
+Choose **New quiz** for **Write manually**, **Import file**, or **Prepare with an agent**. Select its course and unit before saving. In Library, **+** creates quizzes, courses and collections; **⋯** holds organization commands. **Ctrl + K** searches courses, units, quizzes and question text. Use **↑** and **↓** to move through the results and **Enter** to open one.
 
 Try [the showcase](examples/showcase.json), [mixed choice questions](examples/mixed-questions.json), [math and diagrams](examples/math-diagrams.json), or [CSV](examples/questions.csv). The [import reference](docs/IMPORT_FORMATS.md) covers all five types and their limits.
 

@@ -177,7 +177,8 @@ function detached(data,action){
     const items=state?.items||state?.entries;
     question=items?.find(item=>item.key===active?.keys[active.position])?.question;
     if(question){
-      const matches=model.catalog(data).filter(item=>item.signature===identity.signature(question));
+      const signature=identity.signature(question);
+      const matches=model.catalog(data).filter(item=>item.signature===signature);
       quizId=matches.find(item=>item.question.id===question.id)?.quiz.id;
       if(!quizId&&matches.length===1)quizId=matches[0].quiz.id;
     }

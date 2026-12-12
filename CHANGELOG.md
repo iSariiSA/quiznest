@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Open Library search without parsing question bodies. Process formatted prompts in short slices and reuse their text while the dialog stays open. Move through results with the arrow keys and open a match with Enter.
+- Keep the combined quiz plan and pending total intact while filtering banks. Reduce repeated work when filtering history, listing course scores and preparing the Learning Loop dashboard.
+- Update the affected progress markers and jump option after each save. Use indexed question lookup when checking for incomplete responses before submission.
+
 ## Quiznet v1.42.0
 
 - Add Infinite Learning as the default dashboard, with opt-in course enrollment, due/new counts and a third Learning Loop quiz mode.

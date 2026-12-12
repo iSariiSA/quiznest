@@ -110,3 +110,23 @@ test('study controls hide creation and keep discard local, cancellable and separ
   await command(page,'Prepare a quiz…');await expect(page.getByRole('button',{name:'New quiz',exact:true})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Import quiz…',exact:true})).toHaveCount(1);
 });
+
+test('search supports arrows, Enter and a fresh query after closing',async()=>{
+  await page.keyboard.press('Control+k');
+  await expect(searchInput()).toBeFocused();
+  await searchInput().press('ArrowDown');
+  await expect(page.locator('.search-result').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.search-result').nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect(searchInput()).toBeFocused();
+  await searchInput().fill('missing');
+  await searchInput().press('Enter');
+  await expect(page.locator('.search-empty')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+k');
+  await searchInput().fill('nucleus');
+  await searchInput().press('Enter');
+  await expect(page.getByRole('dialog')).toHaveAccessibleName('Before you start');
+});

@@ -11,20 +11,24 @@
   function summary(data,now=Date.now()){
     const state=data.learningLoop||defaults(),today=dayKey(now),day=state.days.find(entry=>entry.date===today)||{new:0,reviews:0};
     const enrolled=new Map(state.courses.map(entry=>[entry.courseId,entry]));
-    const indexed=new Map(state.cards.map(card=>[JSON.stringify([card.quizId,card.signature]),card]));
+    const indexed=new Map();
     const rows=data.courses.map(course=>({course,config:enrolled.get(course.id)||{courseId:course.id,...courseSettings()},due:[],fresh:[],graduated:0,nextDue:null,todayReviews:0,lastStudied:0}));
     const byCourse=new Map(rows.map(row=>[row.course.id,row]));
     for(const card of state.cards){
+      if (!indexed.has(card.quizId)) indexed.set(card.quizId,new Map());
+      indexed.get(card.quizId).set(card.signature,card);
       const row=byCourse.get(card.courseId);
       if(!row)continue;
       if(card.lastDay===today)row.todayReviews+=card.reviewsToday;
       row.lastStudied=Math.max(row.lastStudied,Date.parse(card.fsrs.last_review)||0);
     }
     const items=catalog({...data,courses:data.courses.filter(course=>enrolled.get(course.id)?.mode&&enrolled.get(course.id).mode!=='off')});
-    const liveKeys=new Set(items.map(item=>JSON.stringify([item.quiz.id,item.signature]))),reservedKeys=new Set();
+    const reservedKeys=new Set();
+    let liveKeys;
     let reservedNew=0,reservedReviews=0;
     for(const session of [data.activeSession,...(data.pausedSessions||[])]){
       if(!session?.practice?.learningLoop)continue;
+      liveKeys??=new Set(items.map(item=>JSON.stringify([item.quiz.id,item.signature])));
       const checked=new Set([...(session.checkedQuestionIds||[]),...(session.loopProcessed||[])]);
       const snapshots=new Map((session.mixedQuestions||[]).map(question=>[question.id,question]));
       for(const [index,id] of session.questionIds.entries()){
@@ -32,16 +36,17 @@
         const quizId=session.mixed?.quizIds[index]||session.quizId;
         const question=snapshots.get(id)||items.find(item=>item.quiz.id===quizId&&item.question.id===id)?.question;
         if(!question)continue;
-        const key=JSON.stringify([quizId,identity.signature(question)]);
+        const signature=identity.signature(question);
+        const key=JSON.stringify([quizId,signature]);
         if(!liveKeys.has(key))continue;
         reservedKeys.add(key);reservedReviews++;
-        if(!indexed.has(key))reservedNew++;
+        if(!indexed.get(quizId)?.has(signature))reservedNew++;
       }
     }
     for(const item of items){
       const row=byCourse.get(item.course.id);
       if(row.config.mode==='off')continue;
-      const card=indexed.get(JSON.stringify([item.quiz.id,item.signature]));
+      const card=indexed.get(item.quiz.id)?.get(item.signature);
       if(!card){row.fresh.push(item);continue;}
       if(card.graduated&&row.config.mode==='temporary'){row.graduated++;continue;}
       const due=Math.max(Date.parse(card.fsrs.due),card.availableAt||0);
@@ -53,7 +58,8 @@
   }
   function batch(data,now=Date.now(),courseId,quizIds,info=summary(data,now)){
     const scope=quizIds?new Set(quizIds):null;
-    const available=item=>(!scope||scope.has(item.quiz.id))&&!info.reservedKeys.has(JSON.stringify([item.quiz.id,item.signature]));
+    const available=item=>(!scope||scope.has(item.quiz.id))&&
+      (!info.reservedKeys.size||!info.reservedKeys.has(JSON.stringify([item.quiz.id,item.signature])));
     const rows=info.rows.filter(row=>row.config.mode!=='off'&&(!courseId||row.course.id===courseId)).map(row=>({...row,due:row.due.filter(available),fresh:row.fresh.filter(available)})).sort((a,b)=>a.todayReviews/a.config.priority-b.todayReviews/b.config.priority||a.lastStudied-b.lastStudied||b.config.priority-a.config.priority);
     const result=[],deferred=rows.flatMap(row=>row.due.filter(item=>item.card.afterSequence>info.state.sequence));
     function take(queues,limit){

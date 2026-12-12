@@ -98,6 +98,14 @@ test('distribute an explicit total and expose insufficient matching questions be
   await page.locator('[data-composer-bank]').first().check();
   await page.locator('[data-composer-bank]').nth(1).check();
   await page.locator('#composer-total').fill('13');
+  const search=page.locator('#composer-search');
+  await search.fill('physics');
+  await expect(page.locator('.composer-bank')).toHaveCount(1);
+  await expect(page.locator('.composer-bank')).toContainText('Physics');
+  await expect(page.locator('#composer-total')).toHaveValue('13');
+  await expect(page.locator('.composer-source')).toHaveCount(2);
+  await search.fill('');
+  await expect(page.locator('[data-composer-bank]:checked')).toHaveCount(2);
   await expect(page.getByRole('button',{name:'Review & start',exact:true})).toBeDisabled();
   await page.getByRole('button',{name:'Distribute total',exact:true}).click();
   await expect(page.locator('#composer-total')).toHaveValue('13');

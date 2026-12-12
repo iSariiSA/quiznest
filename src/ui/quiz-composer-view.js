@@ -33,20 +33,30 @@ function sourceOptions(source,bank,history){
   }).join('')}</div>`:'';
   return `<div class="composer-fields"><label>${trHtml("Choose questions from",{})}${select('filter',quizComposer.filters)}</label><label>${trHtml("Distribution",{})}${select('distribution',quizComposer.distributions)}</label><label>${trHtml("Questions from this bank",{})}<input data-source-field="count" type="number" min="1" max="${Math.max(1,status.capacity)}" value="${source.count}" ${source.distribution==='sections'?'readonly':''}></label></div>${range}${groups}<p class="muted" data-source-capacity>${trHtml("{matching} matching · {capacity} available with this distribution",{matching:i18n.number(status.eligible),capacity:i18n.number(status.capacity)})}</p>`;
 }
-function composerView(){
-  const d=composerDraft,banks=quizComposer.banks(data),selected=new Set(d.sources.map(source=>source.quizId));
-  const history=d.sources.some(source=>source.filter!=='all')?quizComposer.signals(data):undefined;
-  const courses=data.courses.map(course=>{
-    const rows=banks.filter(bank=>bank.course.id===course.id&&i18n.searchText(bank.course.title+' '+bank.unit.title+' '+bank.quiz.title).includes(i18n.searchText(d.query)));
-    if(!rows.length)return '';
+function composerBankList(banks) {
+  const selected = new Set(composerDraft.sources.map(source=>source.quizId));
+  const query = i18n.searchText(composerDraft.query);
+  const byCourse = new Map();
+  for (const bank of banks) {
+    const {course,unit,quiz} = bank;
+    if (query && !i18n.searchText([course.title,unit.title,quiz.title].join(' ')).includes(query)) continue;
+    if (!byCourse.has(course)) byCourse.set(course,[]);
+    byCourse.get(course).push(bank);
+  }
+  return [...byCourse].map(([course,rows])=>{
     return `<details class="composer-course" open><summary>${esc(course.title)}</summary><label class="composer-select-course"><input type="checkbox" data-composer-course="${esc(course.id)}" ${rows.every(bank=>selected.has(bank.quiz.id))?'checked':''}>${trHtml("Select course banks",{})}</label>${rows.map(({quiz,unit})=>`<label class="composer-bank"><input type="checkbox" data-composer-bank="${esc(quiz.id)}" ${selected.has(quiz.id)?'checked':''}><span><strong dir="auto">${esc(quiz.title)}</strong><small dir="auto">${esc(unit.title)} · ${plural(quiz.questions.length,'question')}</small></span></label>`).join('')}</details>`;
-  }).join('');
+  }).join('') || `<p class="muted">${trHtml("No matching banks.",{})}</p>`;
+}
+function composerView(){
+  const d=composerDraft,banks=quizComposer.banks(data);
+  const history=d.sources.some(source=>source.filter!=='all')?quizComposer.signals(data):undefined;
+  const courses=composerBankList(banks);
   const sources=d.sources.map((source,index)=>{
     const bank=banks.find(bank=>bank.quiz.id===source.quizId);
     if(!bank)return '';
     return `<details class="composer-source" data-id="${esc(source.quizId)}" ${d.open.has(source.quizId)?'open':''}><summary><span><strong dir="auto">${esc(bank.quiz.title)}</strong><small dir="auto">${esc(bank.course.title)} / ${esc(bank.unit.title)}</small></span><b data-source-count>${i18n.number(source.count)}</b>${icon("down")}</summary><div class="composer-source-body">${sourceOptions(source,bank,history)}${button(tr("Remove bank"),'composerRemove','text',`data-index="${index}"`)}</div></details>`;
   }).join('');
-  return `<section class="composer-page"><header class="composer-heading"><div><h1>${trHtml("Combined quiz",{})}</h1><p>${trHtml("Choose banks across your courses, then set each bank’s questions and distribution.",{})}</p></div>${button(tr("Saved attempts"),'savedAttempts','secondary')}</header><div class="composer-layout"><aside class="composer-banks"><h2>${trHtml("Question banks",{})}</h2><input type="search" id="composer-search" aria-label="${trHtml("Find a bank",{})}" placeholder="${trHtml("Find a bank",{})}" value="${esc(d.query)}"><div id="composer-bank-list">${courses||`<p class="muted">${trHtml("No matching banks.",{})}</p>`}</div></aside><div class="composer-plan"><label>${trHtml("Quiz title",{})}<input id="composer-title" maxlength="200" value="${esc(d.title)}"></label>${sources||`<div class="composer-empty">${icon('book')}<p>${trHtml("Select your first bank to configure it here.",{})}</p></div>`}</div></div><footer class="composer-footer"><div><label>${trHtml("Total questions",{})}<input id="composer-total" type="number" min="1" max="10000" value="${d.sources.reduce((sum,source)=>sum+source.count,0)}"></label>${button(tr("Distribute total"),'composerDistribute','secondary')}<small>${trHtml("Distribute total updates the counts across your selected banks.",{})}</small></div><p id="composer-status" role="status"></p>${button(tr("Review & start"),'composerReview','primary')}</footer></section>`;
+  return `<section class="composer-page"><header class="composer-heading"><div><h1>${trHtml("Combined quiz",{})}</h1><p>${trHtml("Choose banks across your courses, then set each bank’s questions and distribution.",{})}</p></div>${button(tr("Saved attempts"),'savedAttempts','secondary')}</header><div class="composer-layout"><aside class="composer-banks"><h2>${trHtml("Question banks",{})}</h2><input type="search" id="composer-search" aria-label="${trHtml("Find a bank",{})}" placeholder="${trHtml("Find a bank",{})}" value="${esc(d.query)}"><div id="composer-bank-list">${courses}</div></aside><div class="composer-plan"><label>${trHtml("Quiz title",{})}<input id="composer-title" maxlength="200" value="${esc(d.title)}"></label>${sources||`<div class="composer-empty">${icon('book')}<p>${trHtml("Select your first bank to configure it here.",{})}</p></div>`}</div></div><footer class="composer-footer"><div><label>${trHtml("Total questions",{})}<input id="composer-total" type="number" min="1" max="10000" value="${d.sources.reduce((sum,source)=>sum+source.count,0)}"></label>${button(tr("Distribute total"),'composerDistribute','secondary')}<small>${trHtml("Distribute total updates the counts across your selected banks.",{})}</small></div><p id="composer-status" role="status"></p>${button(tr("Review & start"),'composerReview','primary')}</footer></section>`;
 }
 function updateComposerStatus(){
   const total=composerDraft.sources.reduce((sum,source)=>sum+source.count,0);
@@ -70,8 +80,7 @@ function composerControl(el){
   if(view.page!=='compose')return false;
   if(el.id==='composer-search'){
     composerDraft.query=el.value;
-    const focus=el.selectionStart;rememberComposerOpen();render();
-    $('#composer-search').focus();try{$('#composer-search').setSelectionRange(focus,focus);}catch{}
+    $('#composer-bank-list').innerHTML=composerBankList(quizComposer.banks(data));
     return true;
   }
   if(el.id==='composer-total'){
@@ -108,7 +117,8 @@ function composerControl(el){
   return false;
 }
 function distributeComposerTotal(){
-  const total=$('#composer-total').valueAsNumber,sources=composerDraft.sources,history=quizComposer.signals(data);
+  const total=$('#composer-total').valueAsNumber,sources=composerDraft.sources;
+  const history=sources.some(source=>source.filter!=='all')?quizComposer.signals(data):undefined;
   const capacities=sources.map(source=>quizComposer.inspect(data,source,history).capacity);
   if(!Number.isInteger(total)||total<sources.length||total>10000||total>capacities.reduce((sum,count)=>sum+count,0)||capacities.some(count=>count===0))throw new Error('Choose a total that fits the selected banks.');
   const counts=sources.map(()=>1);

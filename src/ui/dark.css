@@ -345,7 +345,7 @@ kbd { font: 11px 'Segoe UI', sans-serif; border: 1px solid #47515e; padding: 2px
 .search-input-wrap > .icon { color: var(--muted); }
 .search-input-wrap input { margin-top: 0 !important; }
 .search-result { display: flex; align-items: center; gap: 14px; text-align:start; width: 100%; padding: 14px 9px; border-bottom: 1px solid var(--line); }
-.search-result:hover { background: var(--hover); }
+.search-result:hover, .search-result:focus-visible { background: var(--hover); }
 .search-result .icon { color: var(--muted); width: 16px; height: 16px; }
 .search-result > div { flex: 1; min-width: 0; }
 .search-result strong { display: block; font-size: 13px; font-weight: 400; overflow-wrap: anywhere; }

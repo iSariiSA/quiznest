@@ -1,6 +1,21 @@
+// Committed library replacements supply fresh question arrays. Weak keys
+// allow old banks and mixed snapshots to be collected after a switch.
+const quizQuestionIndexes = new WeakMap();
 function quizQuestions(quiz, session) {
-  const byId = new Map(quiz.questions.map(question => [question.id, question]));
+  let byId = quizQuestionIndexes.get(quiz.questions);
+  if (!byId) {
+    byId = new Map(quiz.questions.map(question => [question.id, question]));
+    quizQuestionIndexes.set(quiz.questions,byId);
+  }
   return session.questionIds.map(id => byId.get(id));
+}
+
+function firstIncompleteQuestion(quiz, session) {
+  const checked = new Set(session.checkedQuestionIds);
+  return quizQuestions(quiz,session).findIndex(question =>
+    !questionModel.validAnswer(question,session.answers[question.id]) ||
+    (session.practice?.feedback === 'instant' && !checked.has(question.id))
+  );
 }
 
 function quizChoiceState(question, answer, checked, index) {
@@ -115,7 +130,7 @@ function quizNavigation(session, questions, options) {
     options.showNavigator ? button(icon('info'),'navigationHelp','text icon-button',`aria-label="${trHtml("Question status help",{})}" title="${trHtml("Question status help",{})}"`) : ''
   ].join('');
   const positionLabel = tr("Question {value0} of {value1}",{value0:position+1,value1:visible.length});
-  const counter = options.showNavigator || options.showProgress ? `<span><span data-quiz-position>${esc(positionLabel)}</span> <span class="muted" data-quiz-answered>${trHtml("· {value2} answered",{value2:answered})}</span></span>` : '';
+  const counter = options.showNavigator || options.showProgress ? `<span><span data-quiz-position>${esc(positionLabel)}</span> <span class="muted" data-quiz-answered data-count="${answered}" data-current-done="${Number(quizAnswered(session,questions[session.position],checked))}">${trHtml("· {value2} answered",{value2:answered})}</span></span>` : '';
   const progress = options.showProgress ? `<div class="quiz-progress" role="progressbar" aria-label="${trHtml("Question position",{})}" aria-valuemin="0" aria-valuemax="${visible.length}" aria-valuenow="${position+1}" aria-valuetext="${esc(positionLabel)}"><span style="width:${(position+1)/visible.length*100}%"></span></div>` : '';
   const start = Math.floor(position / QUIZ_MARKER_PAGE_SIZE) * QUIZ_MARKER_PAGE_SIZE;
   const end = Math.min(start+QUIZ_MARKER_PAGE_SIZE,visible.length);
@@ -133,21 +148,28 @@ function updateQuizNavigation(root, session, questions, previous) {
   const checked = new Set(session.checkedQuestionIds);
   const flags = new Set(sectionFlags(session));
   const {start:offset,end:limit} = quizRange(session);
-  const visible = questions.slice(offset,limit), position = session.position-offset;
+  const total = limit-offset, position = session.position-offset;
   const changedPosition = session.position !== previous.position;
+  // In-section actions can only change the answer on the outgoing question.
+  // Use the last displayed status because typed input mutates the draft before save.
+  const outgoing = previous.position-offset;
+  const done = quizAnswered(session,questions[previous.position],checked);
   const jump = root.querySelector('#question-jump');
-  const answeredLabel = root.querySelector('[data-quiz-answered]');
-  let answered = 0;
-  visible.forEach((question,index) => {
-    const done = quizAnswered(session,question,checked);
-    answered += Number(done);
-    if (jump) {
-      const option = jump.options[index], label = quizJumpLabel(index,visible.length,done);
-      if (option.textContent !== label) option.textContent = label;
+  if (jump) {
+    const option = jump.options[outgoing], label = quizJumpLabel(outgoing,total,done);
+    if (option.textContent !== label) option.textContent = label;
+    if (changedPosition) jump.selectedIndex = position;
+  }
+  const counter = root.querySelector('[data-quiz-answered]');
+  if (counter) {
+    const delta = Number(done) - Number(counter.dataset.currentDone);
+    if (delta) {
+      const answered = Number(counter.dataset.count) + delta;
+      counter.dataset.count = answered;
+      counter.textContent = tr("· {value2} answered",{value2:answered});
     }
-  });
-  if (jump) jump.value = String(session.position);
-  if (answeredLabel) answeredLabel.textContent = tr("· {value2} answered",{value2:answered});
+    counter.dataset.currentDone = Number(quizAnswered(session,questions[session.position],checked));
+  }
   if (changedPosition && Math.floor((previous.position-offset)/QUIZ_MARKER_PAGE_SIZE) !== Math.floor(position/QUIZ_MARKER_PAGE_SIZE)) {
     const navigation = root.querySelector('.quiz-navigation');
     if (navigation) {
@@ -158,14 +180,14 @@ function updateQuizNavigation(root, session, questions, previous) {
     return;
   }
   if (changedPosition) {
-    const label = tr("Question {value0} of {value1}",{value0:position+1,value1:visible.length});
+    const label = tr("Question {value0} of {value1}",{value0:position+1,value1:total});
     const counter = root.querySelector('[data-quiz-position]');
     const progress = root.querySelector('.quiz-progress');
     if (counter) counter.textContent = label;
     if (progress) {
       progress.setAttribute('aria-valuenow',position+1);
       progress.setAttribute('aria-valuetext',label);
-      progress.firstElementChild.style.width = `${(position+1)/visible.length*100}%`;
+      progress.firstElementChild.style.width = `${(position+1)/total*100}%`;
     }
   }
   const flag = root.querySelector('.flag-question'), review = root.querySelector('[data-action="reviewFlags"]');
@@ -180,6 +202,7 @@ function updateQuizNavigation(root, session, questions, previous) {
   }
   for (const square of root.querySelectorAll('.question-square')) {
     const index = Number(square.dataset.index), question = questions[index];
+    if (index !== previous.position && index !== session.position) continue;
     const flagged = flags.has(question.id), current = index === session.position;
     const {className,label} = quizMarker(index-offset,quizAnswered(session,question,checked),flagged,current);
     if (square.className === className && square.title === label) continue;

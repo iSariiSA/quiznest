@@ -60,3 +60,22 @@ test('Arabic enlarged matching stays readable and realistic written/matching pre
  const d=await seed([{type:'matching',prompt:'صِل كل جزء بوظيفته.',pairs:[{left:'المستشعر',right:'قراءة البيئة'},{left:'المحرك',right:'إحداث الحركة'},{left:'Settings',right:'History'}]},{type:'written-answer',prompt:'ما اسم الجزء الذي يفسر الإشارات؟',acceptedAnswers:['وحدة التحكم']}]);const {defaults}=require('../src/display-preferences.cjs');await fs.writeFile(path.join(dir,'display.json'),JSON.stringify({...defaults(),language:'ar',theme:'light',interfaceScale:125,textScale:130}));await launch();await expect(page.locator('html')).toHaveAttribute('dir','rtl');await start('instant');await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({width:760,height:900}));await expect(control('quiz','matching')).toHaveCount(3);expect(await page.locator('.response-controls').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);expect(await page.locator('html').evaluate(element=>element.scrollWidth<=element.clientWidth)).toBe(true);await expect(page.locator('.matching-item')).toContainText(['المستشعر','المحرك','Settings']);await control('quiz','matching').first().selectOption('1');await shot('arabic-matching-enlarged');await page.locator('[data-action=pause]').click();await expect(page.locator('body')).not.toHaveAttribute('data-page','quiz');await expect.poll(async()=>(await library()).activeSession.timing.runningSince).toBeNull();const answers=(await library()).activeSession.answers,before=await fs.readFile(file,'utf8');
  await page.locator('#sidebar [data-action=settings]').click();await page.locator('[data-action=appearanceTab][data-tab=review]').click();await page.locator('#appearance-sample').selectOption('matching');const sample=await page.evaluate(()=>appearanceQuestions()[0]);await respond(sample,questions.correctValue(sample),'preview');await page.locator('[data-preview-action=reviewCheck]').click();await expect(page.locator('.appearance-preview-canvas .daily-ratings')).toBeVisible();await shot('arabic-matching-preview');await page.locator('#appearance-sample').selectOption('written');await control('preview','written').fill('وحدة التحكم');await expect(page.locator('[data-preview-action=reviewCheck]')).toBeEnabled();await page.locator('[data-preview-action=reviewCheck]').click();await expect(page.locator('.appearance-preview-canvas .daily-feedback h2')).toHaveText('إجابة صحيحة');await shot('arabic-written-preview');expect(await fs.readFile(file,'utf8')).toBe(before);const after=await library();expect(after.activeSession.answers).toEqual(answers);expect(after.dailyReview).toBeUndefined();expect(after.mistakeNotebook).toBeUndefined();expect(after.courses[0].units[0].quizzes[0].questions).toEqual(d.courses[0].units[0].quizzes[0].questions);
 });
+
+test('saved progress follows edits, clearing a response and revisiting a question',async()=>{
+  await seed();await launch();await start('review');
+  const count=page.locator('[data-quiz-answered]');
+  const jump=page.locator('#question-jump');
+  const input=control('quiz','written');
+  await input.fill('Controller');
+  await expect(count).toContainText('1 answered');
+  await expect(jump.locator('option').first()).toContainText('✓');
+  await input.fill('Control unit');
+  await jump.selectOption('1');
+  await expect(control('quiz','matching').first()).toBeVisible();
+  await jump.selectOption('0');
+  await expect(input).toHaveValue('Control unit');
+  await expect(count).toContainText('1 answered');
+  await input.fill('');
+  await expect(count).toContainText('0 answered');
+  await expect(jump.locator('option').first()).not.toContainText('✓');
+});
