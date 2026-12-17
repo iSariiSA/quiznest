@@ -46,12 +46,15 @@ test('quiz keyboard, pause and resume work in a narrow study layout',async()=>{
   const d=demo(),quiz=d.courses[0].units[0].quizzes[0];core.mutate(d,{type:'start',quizId:quiz.id});
   await launch(d);await expect(page.locator('.home-page button.primary')).toHaveCount(1);
   await shot('07-resume-home');await page.getByRole('button',{name:'Resume quiz',exact:true}).click();
+  await expect(page.locator('.answer-option').first()).toBeVisible();
   await page.locator('body').dispatchEvent('keydown',{key:'1',code:'Digit1',bubbles:true});await expect(page.locator('.answer-option.chosen')).toHaveCount(1);
   await page.getByRole('button',{name:'Flag for review',exact:true}).click();await shot('08-question-desktop');
   await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({width:760,height:560}));await noOverflow();await shot('09-question-narrow');
   await page.keyboard.press('ArrowRight');await expect(page.locator('[data-quiz-position]')).toContainText('2');
   await page.getByRole('button',{name:'Exit',exact:true}).click();await page.getByRole('button',{name:'Infinite Learning',exact:true}).click();
-  await page.getByRole('button',{name:'Resume quiz',exact:true}).click();await page.keyboard.press('ArrowLeft');
+  await page.getByRole('button',{name:'Resume quiz',exact:true}).click();
+  await expect(page.locator('[data-quiz-position]')).toContainText('2');
+  await page.keyboard.press('ArrowLeft');
   await expect(page.locator('.answer-option.chosen')).toHaveCount(1);await expect(page.getByRole('button',{name:'Flag for review',exact:true})).toHaveAttribute('aria-pressed','true');
 });
 test('Arabic, light theme and phone sized content keep usable controls and course enrollment',async()=>{
