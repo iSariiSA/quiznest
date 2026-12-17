@@ -1,9 +1,9 @@
 {
   "name": "quiznet",
-  "version": "1.42.4",
+  "version": "1.42.5",
   "quiznetRelease": {
     "stage": "alpha",
-    "number": 47
+    "number": 48
   },
   "description": "Offline study quizzes for Windows.",
   "main": "src/main.cjs",

@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Contributing](../CONTRIBUTING.md)
 
-**Current status: no open feature batch.** Quiznet v1.42.4 was installed locally on 12 December 2026. The performance and code organization changes retain the 1.42.3 interface and combined quiz filters. All 218 core tests and 128 Electron workflows passed. Installation and reinstallation preserved the library and sole Desktop shortcut. No public release was requested or performed. See the [changelog](../CHANGELOG.md#quiznet-v1424) for verification details.
+**Current status: no open feature batch.** Quiznet v1.42.5 was installed locally on 17 December 2026. The desktop interface and settings update preserved the library and single Desktop shortcut. No public release was requested or performed. See the [changelog](../CHANGELOG.md#quiznet-v1425) for verification details.
 
 The owner prefers to collect small changes before a final testing and installation pass. When a new batch is explicitly requested, record its scope, completed work and remaining decisions here.
 
