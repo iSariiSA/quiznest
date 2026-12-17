@@ -4,12 +4,14 @@
 
 ## Quiznet v1.42.5
 
-Local Windows update, 17 December 2026. The internal stage remains alpha. No public release was requested.
+Windows prerelease for testing and feedback. The internal stage remains alpha.
 
 - Refined shared buttons, navigation, learning summaries and the Appearance workspace. Color choices now show a check mark. Press feedback respects reduced motion.
 - Added Ctrl+F and keyboard access to settings results. Section switches keep the search field and navigation in place. Repeated renders reuse unchanged sidebar content.
 
 The interface passed 129 Electron workflows. After the version increment, source checks, 218 core tests and 15 targeted Electron workflows passed. Both application archives preserved isolated study copies. Installation, reinstallation and a single-instance launch check preserved all 13 study and preference file hashes and the original Desktop shortcut. The unsigned offline installer SHA256 is 04762D6068408A33884D05E7DFF18D415016EC46F1CED03E60339F0AC6B359FF.
+
+Windows may warn about the unsigned installer. The first full-text search in large formatted libraries may take longer while indexing. Next steps include profiling larger libraries and reviewing development-tool advisories.
 
 ## Quiznet v1.42.4
 

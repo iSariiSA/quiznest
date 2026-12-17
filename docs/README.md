@@ -1,6 +1,6 @@
 # Quiznet documentation
 
-Current app baseline: **[Quiznet v1.37.0](https://github.com/iSariiSA/quiznest/releases/tag/v1.37.0)**. The current public screenshots were refreshed on **9 November 2026**, using the real app with synthetic study material.
+Current app baseline: **[Quiznet v1.42.5](https://github.com/iSariiSA/quiznest/releases/tag/v1.42.5)**. The current public screenshots were refreshed on **9 November 2026**, using the real app with synthetic study material.
 
 ## Study and organize
 

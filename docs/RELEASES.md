@@ -1,8 +1,8 @@
 # Quiznet releases
 
-Public releases use **Quiznet v<app version>**, such as **Quiznet v1.37.0**. The owner replaced the former stage-based names on 2 November 2026. The current published release is **Quiznet v1.37.0**. The local maintenance build is **Quiznet v1.42.0**.
+Public releases use **Quiznet v<app version>**, such as **Quiznet v1.42.5**. The owner replaced the former stage-based names on 2 November 2026. The current published release is **Quiznet v1.42.5**. The Windows installer is unsigned.
 
-Use the same version in `package.json`, the Git tag (`v1.37.0`), and the public release name. Keep the download named `Quiznet-Setup.exe`; every update uses the same installation, Desktop shortcut, and local library.
+Use the same version in `package.json`, the Git tag (`v1.42.5`), and the public release name. Keep the download named `Quiznet-Setup.exe`; every update uses the same installation, Desktop shortcut, and local library.
 
 ## Internal development stages
 
@@ -26,14 +26,14 @@ These plans do not authorize implementation or publication. Studying must remain
 ## Release metadata
 
 ```json
-"version": "1.42.0",
+"version": "1.42.5",
 "quiznetRelease": {
   "stage": "alpha",
-  "number": 43
+  "number": 48
 }
 ```
 
-`scripts/release.cjs` derives the public name from `version`, validates the internal metadata, and preserves the stage. `npm run release:info` prints **Quiznet v1.42.0**. For each packaged update, increase the app version and internal counter. Changing the stage requires owner approval.
+`scripts/release.cjs` derives the public name from `version`, validates the internal metadata, and preserves the stage. `npm run release:info` prints **Quiznet v1.42.5**. For each packaged update, increase the app version and internal counter. Changing the stage requires owner approval.
 
 Release planning and milestones belong in the repository and release notes. Do not display them in Settings or study screens. Settings may show the technical app version for diagnostics.
 

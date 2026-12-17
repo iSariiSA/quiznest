@@ -8,7 +8,7 @@
 <p align="center">An offline Windows app for studying, reviewing mistakes, and keeping your learning organized.</p>
 
 <p align="center">
-  <a href="https://github.com/iSariiSA/quiznest/releases/download/v1.37.0/Quiznet-Setup.exe"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/iSariiSA/quiznest/releases/download/v1.42.5/Quiznet-Setup.exe"><strong>Download for Windows</strong></a> ·
   <a href="#get-started">Get started</a> ·
   <a href="docs/USER_GUIDE.md">Study guide</a> ·
   <a href="docs/README.md">All documentation</a>
@@ -16,7 +16,7 @@
 
 **Windows 10/11 · x64 · Works offline · MIT licensed**
 
-Current release: **[Quiznet v1.37.0](https://github.com/iSariiSA/quiznest/releases/tag/v1.37.0)**, a prerelease for testing and feedback. Download **Quiznet-Setup.exe**; its SHA256 checksum is attached to the release. The installer is unsigned.
+Current release: **[Quiznet v1.42.5](https://github.com/iSariiSA/quiznest/releases/tag/v1.42.5)**, a prerelease for testing and feedback. Download **Quiznet-Setup.exe**; its SHA256 checksum is attached to the release. The installer is unsigned.
 
 ![Quiznet Home with a resumable quiz, daily progress and mistake notebook, using synthetic study data](assets/screenshots/home.png)
 
@@ -61,7 +61,7 @@ Code and math are displayed locally; snippets are never executed. AI-generated q
 
 ## Get started
 
-1. [Download **Quiznet-Setup.exe**](https://github.com/iSariiSA/quiznest/releases/download/v1.37.0/Quiznet-Setup.exe) and run it. It installs for your Windows account without administrator access.
+1. [Download **Quiznet-Setup.exe**](https://github.com/iSariiSA/quiznest/releases/download/v1.42.5/Quiznet-Setup.exe) and run it. It installs for your Windows account without administrator access.
 2. Open **Quiznet** from the Desktop or Start menu. A fresh profile includes **Start here → Welcome to Quiznet → First steps → Discover what you can do**, one editable ten-question tour covering every question type, diagrams, code and math.
 3. Choose **Practice** for feedback after each answer or **Test yourself** for results at the end. Exit to pause; Home offers **Resume quiz**.
 
