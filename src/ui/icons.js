@@ -1,4 +1,8 @@
 const iconPaths = Object.freeze({
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c2 0 2.6-1.7 1.7-3.1-1.2-2 .1-3.9 2.3-3.9h2a3 3 0 0 0 3-3c0-4.4-4-8-9-8Z"/><path d="M7 12h.1M10 8h.1M15 8h.1" stroke-width="3"/><circle cx="7" cy="12" r=".5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
+  history: '<path d="M3 5v5h5M3.5 10a9 9 0 1 1 1 7M12 7v5l3 2"/>',
   refresh: `<path d="M20 7v5h-5M4 17v-5h5"/><path d="M6 7a7 7 0 0 1 12-1l2 3M4 15l2 3a7 7 0 0 0 12-1"/>`,
   expand: `<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>`,
   list: `<path d="M4 6h16M4 12h16M4 18h16"/>`,

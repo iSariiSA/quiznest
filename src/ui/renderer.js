@@ -127,12 +127,13 @@ function pageBreadcrumbs(c, u) {
       : `<span>${trHtml('Courses', {})}</span>`;
   return `<span>${{home: tr('Infinite Learning'), dailyReview: tr('Daily review'), history: tr('History'), settings: tr('Settings'), quiz: tr('Quiz'), explore: tr('Explore')}[view.page] || 'Quiznet'}</span>`;
 }
+let sidebarMarkup;
 function render() {
   rememberAppearanceGroups();
   closeMenu();
   updateNavigation();
   document.body.classList.toggle('library-root', view.page === 'library' && !view.courseId);
-  $('#sidebar').innerHTML =
+  const navigation =
     `<button class="brand" ${act('dashboard')} aria-label="${trHtml('Quiznet home', {})}"><img src="../../assets/brand/mark.svg" alt="" class="brand-mark"><span>Quiznet</span></button><nav class="app-nav" aria-label="${trHtml('Navigation', {})}">${[
       [
         'dashboard',
@@ -144,11 +145,11 @@ function render() {
       [
         'dailyReview',
         tr('Daily review'),
-        'clock',
+        'calendar',
         ['dailyReview', 'reviewQuestion', 'notebook', 'mistakePractice'].includes(view.page)
       ],
-      ['history', tr('History'), 'clock', ['history', 'result'].includes(view.page)],
-      ['explore', tr('Explore'), 'grid', view.page === 'explore']
+      ['history', tr('History'), 'history', ['history', 'result'].includes(view.page)],
+      ['explore', tr('Explore'), 'spark', view.page === 'explore']
     ]
       .map(
         ([action, label, mark, active]) =>
@@ -157,6 +158,11 @@ function render() {
       .join(
         ''
       )}</nav><div class="sidebar-bottom" ${view.page === 'quiz' ? 'hidden' : ''}><button class="nav-item ${view.page === 'settings' ? 'active' : ''}" ${act('settings')} aria-label="${trHtml('Settings', {})}" title="${trHtml('Settings', {})}" ${view.page === 'settings' ? 'aria-current="page"' : ''}>${icon('settings')}<span>${trHtml('Settings', {})}</span></button></div>`;
+
+  if (sidebarMarkup !== navigation) {
+    $('#sidebar').innerHTML = navigation;
+    sidebarMarkup = navigation;
+  }
 
   const c = courseBy(view.courseId),
     u = c?.units.find(item => item.id === view.unitId);
@@ -828,7 +834,7 @@ document.addEventListener('click', async e => {
       case 'appearanceTab':
         if (appearanceTabs().some(([id]) => id === b.dataset.tab)) {
           appearanceTab = b.dataset.tab;
-          render();
+          refreshSettingsPane();
           document.querySelector('[data-action="appearanceTab"][data-tab="' + appearanceTab + '"]')?.focus();
         }
         break;
@@ -1451,6 +1457,7 @@ async function jumpToQuestion(position, trigger) {
   }
 }
 document.addEventListener('keydown', e => {
+  if (view.page === 'settings' && !modal && !menu && !busy && handleSettingsKeys(e)) return;
   if (e.ctrlKey && (e.code === 'KeyK' || e.key.toLowerCase() === 'k')) {
     e.preventDefault();
     if (!busy && !modal && view.page !== 'quiz') search();

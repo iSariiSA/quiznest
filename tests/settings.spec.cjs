@@ -38,3 +38,26 @@ test('Data, retention, offline help, fixed GitHub links and enlarged compact set
  await app.evaluate(({shell})=>{globalThis.supportPagesOpened=[];shell.openExternal=async url=>{globalThis.supportPagesOpened.push(url);};});await section('About');await page.getByRole('button',{name:'GitHub repository',exact:true}).click();await shot('about');await section('Help');await page.getByRole('button',{name:'Report an issue',exact:true}).click();expect(await app.evaluate(()=>globalThis.supportPagesOpened)).toEqual(['https://github.com/iSariiSA/quiznest','https://github.com/iSariiSA/quiznest/issues/new/choose']);await expect(page.evaluate(()=>window.quiznet.openSupportPage('https://example.com'))).rejects.toThrow(/repository or issue/);await shot('about');
  await section('Appearance');await page.getByLabel('Interface size',{exact:true}).selectOption('125');await page.getByLabel('Text size',{exact:true}).selectOption('130');await page.getByLabel('Theme',{exact:true}).selectOption('light');await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setBounds({width:760,height:560}));for(const name of ['Appearance','Study','History','Data & recovery','Help','About']){await section(name);expect(await page.locator('html').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);}await shot('compact');expect(await fs.readFile(file,'utf8')).toBe(original);
 });
+test('Settings keyboard search keeps navigation stable and respects reduced motion', async () => {
+  await section('Appearance');
+  const nav = await page.locator('.settings-navigation').elementHandle();
+  const swatch = await page.locator('.accent-swatch').first().boundingBox();
+  expect(swatch.width).toBe(swatch.height);
+  await page.keyboard.press('Control+f');
+  const search = page.locator('#settings-search');
+  await expect(search).toBeFocused();
+  await search.fill('theme');
+  await expect(page.locator('.settings-tab[aria-current]')).toHaveCount(0);
+  await search.press('ArrowDown');
+  await expect(page.locator('.settings-search-result').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).toBeFocused();
+  await search.press('Enter');
+  await expect(page.locator('#setting-theme')).toBeFocused();
+  await expect(search).toHaveValue('');
+  await expect(page.locator('.settings-tab[aria-current]')).toHaveAttribute('data-section', 'appearance');
+  await section('History');
+  expect(await nav.evaluate(node => node.isConnected)).toBe(true);
+  await page.emulateMedia({reducedMotion:'reduce'});
+  expect(await page.locator('.settings-tab').first().evaluate(node => getComputedStyle(node).transitionDuration)).toBe('0s');
+});

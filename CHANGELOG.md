@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refined shared buttons, navigation, learning summaries and the Appearance workspace. Color choices now show a check mark. Press feedback respects reduced motion.
+- Added Ctrl+F and keyboard access to settings results. Section switches keep the search field and navigation in place. Repeated renders reuse unchanged sidebar content.
+
 ## Quiznet v1.42.4
 
 Local Windows update, 12 December 2026. The internal stage remains alpha. No public release was requested.

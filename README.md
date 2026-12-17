@@ -81,6 +81,10 @@ Try [the showcase](examples/showcase.json), [mixed choice questions](examples/mi
 
 Quiznet does not call an AI service or upload your notes. **Copy question** copies the question, code and labelled choices without its answer key; attach any diagrams separately. [Full preparation guide](docs/USER_GUIDE.md#prepare-a-quiz-with-an-agent).
 
+## Settings shortcuts
+
+In Settings, press **Ctrl+F** to search across sections. **Enter** opens the first match. **↓** moves focus to the results and **Esc** returns to the search field.
+
 ## Local data and updates
 
 Study material, history and unfinished attempts stay in `%APPDATA%\Quiznet\data`. **Settings → Data & recovery** offers backups, restore, recovery history, library checks and the data folder. Restoring a backup replaces the current library and keeps a pre-restore copy.
