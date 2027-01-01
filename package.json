@@ -68,6 +68,6 @@
     "tar": "8.1.2"
   },
   "dependencies": {
-    "ts-fsrs": "5.2.3"
+    "ts-fsrs": "6.0.1"
   }
 }
